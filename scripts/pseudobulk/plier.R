@@ -34,13 +34,20 @@ chatObj <- CLAMP::getChat(matched)
 message("Prior matched: ", nrow(matched), " genes x ", ncol(matched), " pathways")
 
 message("Running PLIER ...")
-plier_res <- PLIER::PLIER(
-  norm,
-  as.matrix(matched),
-  svdres     = svdres,
-  Chat       = as.matrix(chatObj),
-  doCrossval = FALSE,
-  k          = k
+# If PLIER drops svdres it reruns rsvd under a fixed set.seed(123456), so --seed would silently have
+# no effect; its "Computing SVD" message marks that path.
+plier_res <- withCallingHandlers(
+  PLIER::PLIER(
+    norm,
+    as.matrix(matched),
+    svdres     = svdres,
+    Chat       = as.matrix(chatObj),
+    doCrossval = FALSE,
+    k          = k
+  ),
+  message = function(m) {
+    if (startsWith(conditionMessage(m), "Computing SVD")) stop("PLIER ignored svdres; --seed would have no effect")
+  }
 )
 
 colnames(plier_res$Z) <- paste0("LV", seq_len(ncol(plier_res$Z)))
