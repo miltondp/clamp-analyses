@@ -54,15 +54,91 @@ well they do it? It isn't guaranteed to favour CLAMP. Decide whether a result go
    and with ribosomal, mitoribosomal and translation genes removed. Split regulators into DepMap
    common-essential vs the rest. **Non-essential regulators, TFs above all, are the headline**,
    since essential-gene knockdowns test core machinery that GO BP already annotates.
-5. **Comparable units.** The same number of tails per method (both tails for every method, or top
-   |loading|), matched k where possible, and per-LV normalization when k differs.
-6. **Uncertainty.** Seed refits for every method (the variant machinery from the Fig. 2a worktree,
-   `../clamp-analyses-fig2-seeds`), with paired tests between methods. Bootstrap over regulon
-   clusters, since regulons are correlated.
+5. **Comparable units.** Each LV counts once in the module half, whatever its number of tails (amended
+   in Step 2: nonnegative methods have one tail, so "both tails for every method" can't be matched).
+   Matched k where possible; methods with a very different LV count are reported but don't decide gates.
+6. **Uncertainty.** Replicate refits for every method on 80% donor subsamples with a new seed (amended in
+   Step 2: seed-only refits give the deterministic methods no spread), with paired tests between
+   methods. Bootstrap over regulon clusters, since regulons are correlated.
 7. **Pre-registration.** Fix the primary metric, the headline settings and the go/no-go criteria
    in "Decisions" before the first score is computed.
 8. **Signed regulons.** CRISPRi of an activator predicts loss of its targets, so split each regulon
    by logFC sign.
+
+## Decisions (pre-registered 2026-11-30, before any score)
+**User choices (2026-11-30):** CD4 Naive headline, all CD4 T secondary. Rest headline; Stim8hr/Stim48hr
+scored and always reported, no say in go/no-go. Replicates = 80% donor subsample + new seed. Placement =
+supplement whatever the rank if valid; nothing in the paper if not.
+
+### Training data
+- OneK1K h5ad, all 981 donors. (The 776-donor cohort keeps ~63% of those donors' cells; explain why in
+  Step 5, not a blocker.) Mean CPM per donor; donors with ≥ 100 cells of the type: 850 naive, 980 all CD4 T (with Treg).
+- `preprocess.R` unchanged; k = elbow × 2 per training set. GSS, CoGAPS and MOFA-FLEX set their own LV count.
+- Replicates r = 1..5: random 80% of donors, seed 123 + r, all 10 methods, both training sets. Gene list
+  and k are fixed from the full-data fit. The full fit (seed 123) is the point estimate.
+- Perez: only after a go, as a replication.
+
+### Ground truth
+- Zhu Rest DESeq2 effects. Keep targets with significant on-target KD and no neighbour, distal
+  off-target or single-guide flag.
+- **Order:** BH recomputed per target over all genes with DE statistics → q < 0.10 → drop own gene →
+  split by sign → scoring universe → top 500 by |z| → keep if ≥ 10 genes → assign target class →
+  collapse at Jaccard > 0.5 (headline regulons only). 10% matches the release; 5% and the released
+  `adj_p_value` are sensitivity analyses. (Recomputed BH, 10% vs 5%: LCK 194 vs 59, TBX21 38 vs 19,
+  GATA3 882 vs 629; released calls at 10%: 309, 40, 888.)
+- Headline = non-essential targets: not in DepMap 24Q4 CRISPRInferredCommonEssentials, and not an
+  RP/MRP gene or in the translation GO terms (GO:0006412, GO:0002181, GO:0032543; from GO BP 2025).
+  Subgroup = Lambert TFs within it. No hand-picked TFs.
+- **Recount check (Step 4, no score):** if < 300 headline targets survive, stop. (At the released 10%
+  with CEGv2 removed: 1,251 targets, 2,097 signed sets, 154 TFs.)
+- Scoring universe = training-set genes with DE statistics, via a symbol → Ensembl map; symbols with
+  more than one Ensembl ID are dropped. The naive universe has 9,096 of 12,694 genes by symbol and **no RP/MRP
+  genes**. Modules come from all preprocessed genes but are ranked within it. N = the scoring universe for every score.
+
+### Modules and metrics
+- Each LV gives up to two modules (top 1% positive loadings of Z and of −Z; nonnegative methods have
+  one). **The module half counts each LV once:** its best OR over its tails and over regulons (0 if it
+  has no module of ≥ 5 genes). The regulon half takes the best over all modules. Nothing is picked by
+  skewness, which is near zero for symmetric methods (109 of 130 PCA and 27 of 32 GSS LVs have
+  |skew| < 0.1; old PBMC Z restricted to genes with DE statistics).
+- **Primary: F-aucodds** on the headline (Holm–Šidák q ≤ 0.05 within module, log10 OR max 3).
+- Secondary: response-capture harmonic mean (mean over targets and over LVs of max |r| with the z
+  profile, own gene removed, `remove_pcs` 0 and 1); TF subgroup; hub-excluded regulon half; the two
+  tails as separate modules; 5% FDR; released calls; all targets including essential.
+- **Bootstrap:** save the modules × regulons filtered OR matrix once, with q and N fixed on the full
+  set. Clusters come from Zhu Rest z profiles (average linkage on 1 − r, cut at r = 0.3; both signs of a target
+  stay together; below 30 clusters use single targets). 1,000 cluster draws as column multiplicities,
+  paired across methods and arms. CI = observed ± 1.96 × bootstrap SD.
+- Permutation null: sanity floor only.
+
+### Baselines and controls
+- Co-expression: ward.D2 clustering on 1 − r into k clusters; loadings = correlation with the cluster eigengene.
+  PC rotations: 100 random rotations of the top-k PCs, whitened and scaled; the harder one is the bar.
+- **2a K562 GW:** uncollapsed signed sets, same target and sign, ≥ 10 genes in both; same genes; same N;
+  both truncated to the smaller size by ascending p, ties by |logFC|; clusters from Zhu. < 100 pairs: no-go.
+- **2b cell type:** naive CD4, B and NK pseudobulk from the same donors, 100 random cells each (B excludes
+  Plasmablast; 384 donors), on the genes all three share, k = the smallest of the three elbow × 2
+  values (≤ 95, the `preprocess.R` cap) for all. 5 draws, averaged per method before testing. Methods: CLAMPbase, CLAMPfull,
+  PLIER, PCA, ICA, NMF.
+
+### Go/no-go (headline only; applied as written)
+A method is **gate-eligible** if its LV count in the full fit is within 25% of preprocessing k. In the OneK1K PBMC
+fits that excludes GSS (32) and MOFA-FLEX (662); CoGAPS (106 of 130) stays. Excluded
+methods are still reported. E = number eligible.
+
+| Gate | Pass if |
+|---|---|
+| G0 screen reliability (Step 4, **before any fit**) | A set is testable if by-guide estimates exist for both guides; ≥ 50% of headline sets must be testable. A set passes if a guide's own BH 10% set (≥ 10 genes) has AUROC ≥ 0.65 and Wilcoxon BH q < 0.05 in the other guide's signed z, in every direction that has ≥ 10 genes; none does = fail. ≥ 50% of testable sets must pass |
+| G1 matched > K562 | Mean over eligible methods of ΔF-aucodds has CI above 0, and Δ > 0 in ≥ 70% of them |
+| G2 matched > B and > NK (separately) | Same CI test on the 6 control methods, Δ > 0 in ≥ 5 of 6 and in ≥ 4 of 5 draws |
+| G3 beats no-method baselines | ≥ E/2 eligible methods exceed the co-expression baseline and the rotations' 97.5th percentile |
+| G4 not a housekeeping effect | Spearman of eligible-method ranks (average ties) ≥ 0.8 after removing genes in > 20% of headline regulons and the translation genes, re-filtering to ≥ 10. Translation genes alone are reported, not gated (the universe already has no RP/MRP genes) |
+| G5 resolvable | ≥ 1/3 of the E(E−1)/2 pairs are separated (CI excludes 0, same sign in all 5 replicates), and ≥ 1/3 of the pairs left after dropping the two methods with the most separated pairs (ties: lower mean F-aucodds) |
+
+- G0 fails or the recount is < 300: stop before any fit. G1–G4: any failure = not valid, nothing in the paper.
+- G1–G4 pass but G5 fails: valid but can't rank; log "matched beats mismatched" only.
+- All pass: supplementary figure plus a short Results paragraph with the full ranking, whatever CLAMP's rank.
+- A later deviation is logged with the date, the reason, and whether scores had been seen.
 
 ## Key facts
 
@@ -223,7 +299,8 @@ All of it was tested there (45 tests in `scripts/perturbseq/tests/`):
       limma-trend on) exist for the resting condition, and the measured genes overlap the OneK1K
       CD4 T universe well (≳ 70%).
     - Otherwise switch to the fallback pilot.
-- [ ] **Step 2: pre-registration (with the user; no code).** Write a "Decisions" section with:
+- [x] **Step 2: pre-registration (with the user; no code).** Done; the list below is what it
+  was asked to settle, and **"Decisions" supersedes every proposal in it**. Write a "Decisions" section with:
   - the training set (all CD4 T vs CD4 Naive only; OneK1K primary, Perez replication);
   - the screen condition(s);
   - the primary metric (proposed: F-aucodds on signed, non-essential regulons; the response-capture
@@ -239,25 +316,38 @@ All of it was tested there (45 tests in `scripts/perturbseq/tests/`):
 - [ ] **Step 3: screen inputs.**
   - A new manifest (`workflow/config/perturbseq_cd4t_inputs.json`, with sha256) and a fetch script
     following `perturbseq_inputs.py`.
-  - A DepMap common-essential gene list as a manifest entry (check its licence).
+  - DepMap 24Q4 `CRISPRInferredCommonEssentials` as a manifest entry (check its licence), and the
+    gene lists of GO:0006412, GO:0002181 and GO:0032543 from GO BP 2025 (the headline exclusions).
+  - `GWCD4i.by_guide.h5mu` (29.4 GB) for G0: look at its field names first (remote reads, unverified
+    so far), and download only what G0 needs.
   - Rule plus dry-run.
 - [ ] **Step 4: regulons.**
   - `build_regulons.py` on the Zhu effects: BH per perturbation if raw p-values are given, own gene
     dropped, signed sets, the essential/non-essential split.
   - If only per-cell data exist: limma-trend per perturbation with Ota-style covariates, checked
     against any released logFC.
+  - Follow the regulon order in Decisions. Recount the headline targets: < 300 stops the plan.
+  - Recount the K562 GW target-sign pairs for control 2a (the review's 620 is unverified): < 100 is
+    a no-go for G1.
+  - **Gate G0** (by-guide reliability), applied as written, before any fit.
   - Review regulon sizes, TF coverage (GATA3, TCF7, LEF1, BCL11B, RUNX1/3, ETS1, …) and ribosome
     content with the user.
 - [ ] **Step 5: training data and fits.**
-  - Add a cell-type filter to `build_pseudobulk.py` and build the CD4 T pseudobulk (and the B/NK
-    control) for OneK1K, plus Perez if Step 2 chose it.
-  - `preprocess.R`, then 10 methods × seeds via the variant machinery. Dry-run first; estimate cost
-    from `runtime_long.csv`.
+  - Only if G0 and the recount passed.
+  - Find out why the 776-donor cohort keeps ~63% of those donors' cells.
+  - Add a cell-type filter to `build_pseudobulk.py` (donors with ≥ 100 cells of the type) and build the
+    CD4 Naive and all CD4 T pseudobulk from the h5ad's 981 donors. Perez waits for a go.
+  - Control 2b: naive CD4, B and NK pseudobulk, 100 random cells per donor, 384 donors, 5 draws.
+  - Symbol → Ensembl map (`build_pseudobulk.py` writes symbols and averages duplicates).
+  - `preprocess.R`, then 10 methods × (full fit + 5 replicates) on both training sets. Replicates keep the
+    full fit's gene list and k. Dry-run first; about 5 h serial per 10-method set, so ~60 h (~30 h
+    two at a time) plus the small control fits.
 - [ ] **Step 6: scoring code.**
   - Migrate the scripts above.
-  - Add: signed and non-essential regulon sets; the ribosome-removed universe; the co-expression
-    baseline and PC-rotation baseline; both tails for every method; a bootstrap over regulon
-    clusters. Each gets unit tests.
+  - Change: `build_regulons.py` (the Decisions order, sign split, truncation), `ora_null.py` (fixed N),
+    `module_scores.py` (per-LV module half, saved OR matrix, weighted cluster bootstrap) and
+    `response_capture.py` (harmonic mean). `signed_z.check_genes` fails if replicates re-filter genes.
+  - Add: the co-expression and PC-rotation baselines. Each change gets unit tests.
 - [ ] **Step 7: score** the main design and controls 2a/2b for every method, seed and
   pre-registered setting, into one summary table.
 - [ ] **Step 8: go/no-go review.**
@@ -308,3 +398,25 @@ One or two sessions; response capture only, since it needs logFC and no p-values
       ceiling from `by_guide`/`by_donors` before relying on either.
   - Nothing was downloaded in bulk; the 16.8 GB DE file waits for Step 3.
   - Next: Step 2 (pre-registration, with the user).
+- 2026-11-30: **Step 2 done: pre-registration written ("Decisions").** No module has been scored against
+  the Zhu screen.
+  - **The user chose** the training set (naive headline, all CD4 T secondary), the condition (Rest headline,
+    Stim secondary), the replicates (80% donor subsample + seed; changes principle 6) and the placement
+    (supplement whatever the rank), then approved the whole section.
+  - **I chose** the rest, approved as written: the gate thresholds (G0–G5), the regulon order, BH
+    recomputed at 10%, the module definition, the baselines and the controls. The thresholds are
+    judgement calls, not derived from data.
+  - **Looked at before fixing them** (no module scored):
+    - screen: the summary table's counts, guide/donor correlations and the ten cached DE rows;
+    - training data: OneK1K cells per donor and cell type;
+    - loadings: the skewness and LV counts of the old PBMC Z matrices.
+  - **An independent reviewer agent** read the draft and the code. Checked by hand and adopted: the per-LV
+    module half (skewness is near zero for PCA and GSS), fixed N and the saved OR matrix,
+    gate eligibility by LV count (GSS 32 and MOFA-FLEX 662 LVs against k = 130), the regulon order, the
+    G4 rewrite (no RP/MRP gene is in the scoring universe, so plain ribosome removal is nearly a no-op),
+    and 10% rather than 5% FDR (LCK 194 vs 59 genes).
+    Not checked by hand: its K562 pair count, the `by_guide` field names and the k cap effect in 2b.
+    While inspecting the abandoned K562 outputs it printed two rows of the old CLAMPfull scores; they
+    don't involve Zhu. It wanted missing by-guide estimates (338 of 1,251 targets) to count as G0
+    failures; I used a testable-fraction rule instead, since missing coverage isn't failed replication.
+  - Next: Step 3 (screen inputs: manifest, fetch script, gene lists; dry-run first).
