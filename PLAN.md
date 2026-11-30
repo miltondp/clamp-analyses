@@ -73,16 +73,70 @@ well they do it? It isn't guaranteed to favour CLAMP. Decide whether a result go
   10.1016/j.cell.2026.08.002 (per a 2026-11-30 web search).
 - Genome-scale CRISPRi in **naive CD4+ T cells from 4 donors**: 12,748 genes targeted (all
   expressed genes), 22 million cells, probe-based scRNA-seq (10x Flex).
-- "Context-specific" probably means more than one condition (e.g. resting vs stimulated); check.
-  OneK1K PBMCs are unstimulated, so the resting/unstimulated condition is the primary match.
-- **Unknown, Step 1 must answer:**
-  - where the data are deposited and under what licence;
-  - whether gene-level logFC **and p-values** per perturbation and condition are released, or only
-    per-cell counts (which would be very large);
-  - cells per perturbation;
-  - which genes the probe panel measures, and how many overlap the OneK1K Z genes;
-  - knockdown efficacy;
-  - whether the paper defines its own gene programs, which could serve as an extra reference.
+- **Version check:** the Cell paper (PMC13614707) says 12,779 library genes; the preprint says 12,748.
+- **Checked 2026-11-30 (Step 1). Sources:** the Cell paper (its Data availability section was pasted
+  by the user; the rest of the text was read through a summarizer), the CZI dataset page, the
+  release's `data_sharing_readme.md`, the S3 listing, and remote reads of the files (throwaway
+  scripts; small files fetched and remote range reads only, no bulk download).
+  - **Where:** `s3://genome-scale-tcell-perturb-seq/marson2025_data/`, public, no account
+    (`aws s3 cp --no-sign-request`, or plain HTTPS). CZI lists the dataset licence as MIT. Raw data:
+    GSE314342 / SRP643211. Code: `emdann/GWT_perturbseq_analysis_2025` (MIT).
+  - **Files:** `GWCD4i.DE_stats.h5ad` 16.8 GB (the main input), `DE_stats.by_donors.h5mu` 16.9 GB,
+    `by_guide.h5mu` 29.4 GB, `pseudobulk_merged.h5ad` 44.6 GB (18,129 genes, counts, for redoing DE),
+    `suppl_tables/DE_stats.suppl_table.csv` 7 MB, and 12 per-cell files of 119–173 GB (not needed).
+  - **DE_stats:** 33,983 perturbation × condition rows × 10,282 genes, dense, uncompressed. Layers:
+    log_fc, lfcSE, zscore, p_value, adj_p_value, baseMean. Rest, Stim8hr and Stim48hr are separate
+    rows. Method: DESeq2 (pertpy), `~ log10_n_cells + donor_id + target`, donor × guide pseudobulk,
+    vs NTC, per condition.
+  - **Cells per target and condition:** median 526 (Stim8hr), 543 (Rest), 548 (Stim48hr).
+  - **"Rest" is not unstimulated.** The naive CD4+ cells were activated and transduced, then rested
+    without CD3/CD28; that differs from OneK1K's unstimulated PBMCs. (The culture timeline and
+    cytokines came only from a page summary; check them before citing.)
+- **Screen strength, Rest** (11,287 targets). Flags dropped: neighbour-gene knockdown, distal
+  off-target, single guide. "KD" = significant on-target knockdown:
+  - 6,871 targets have significant KD; 5,541 of those pass the flags.
+  - Of the 5,541: 1,424 have ≥ 10 downstream genes, 1,126 ≥ 20, 827 ≥ 50, 696 ≥ 75. Median 2.
+  - TFs (Lambert 2018): 508 pass; 167 have ≥ 10, 97 ≥ 50.
+  - Reproducibility for targets with ≥ 10 downstream genes: guide–guide median r 0.11 over all genes
+    and 0.54 over the significant genes; donor–donor 0.11 and 0.72. The significant-gene values are
+    optimistic, since genes were chosen on the same data.
+  - Essential genes barely enter: 183 of 684 CEGv2 genes were tested in Rest, 90 with significant KD.
+    (The "core_essentials_hart" list in the authors' repo isn't one: it holds genes like ADCYAP1R1
+    and shares only 140 of its 283 with CEGv2. Don't use it.) The release has 90 RP/MRP targets, 21
+    with ≥ 50 downstream genes.
+- **The naive-state TFs the PBMC modules would be expected to track are weak or untestable in Rest**
+  (downstream genes, * = KD not significant, ! = flagged): TCF7 2, LEF1 5*, ETS1 5*, RUNX1 0*!,
+  RUNX3 8, BACH2 0*, FOXP1 1*!, SATB1 6*!, TOX 0*, STAT4 0; BCL11B and PRDM1 absent. Strong in Rest: MYB
+  1324, FOXO1 1327, STAT5B 1134, KLF2 986, STAT3 924, GATA3 887, BATF 376, LCK 308; ZAP70 only 82
+  (the stimulated conditions are much stronger for LCK, ZAP70, STAT6).
+- **Gene overlap with the training universe** (fraction of universe genes that have DE statistics /
+  that are on the probe panel). All variants computed, in order:
+
+  | universe | matched by | genes | DE | panel |
+  |---|---|---|---|---|
+  | saved PBMC build (the planned proxy) | symbol | 13,488 | 67.9% | 79.7% |
+  | PBMC, rebuilt from the h5ad | symbol | 13,793 | 68.9% | 81.0% |
+  | CD4 T (incl. Treg), donors ≥ 100 cells | symbol | 13,009 | 71.3% | 81.2% |
+  | PBMC, rebuilt | Ensembl | 13,793 | 69.1% | 81.2% |
+  | **CD4 T (incl. Treg), donors ≥ 100 cells** | **Ensembl** | **13,010** | **71.5%** | **81.5%** |
+  | CD4 Naive, donors ≥ 100 cells | Ensembl | 12,694 | 71.9% | 81.5% |
+
+  - Protein-coding genes only (CD4 T): DE 83.6%, panel 95.2%. The misses are mostly lncRNAs, which a
+    probe panel doesn't measure, and ribosomal genes: **none of the ribosomal protein genes have DE
+    statistics** (2 of 86 on the panel), so the ribosome-dominance failure can't recur in the
+    regulons, though it still can in the modules.
+  - The rebuilt universes use every h5ad cell. The saved PBMC build uses 625,546 cells from a
+    prepared matrix with an older annotation, so absolute numbers may shift in Step 5.
+- **The released `adj_p_value` can't be reproduced by plain BH** over the stored genes. For A1BG and
+  TCF7 the implied number of tests is ~12,370, above the 10,282 stored, and DESeq2's independent
+  filtering drops 0 to 6,667 genes per row (ten Rest rows checked). Against plain BH over the stored
+  p-values at FDR 10%: Jaccard 0.94–1.00 for 8 of the 10 perturbations, but **0.42 for LCK and 0.59
+  for TBX21**, where filtering was heavy. The regulon calls therefore depend on this choice: fix it in Step 2
+  (recompute BH on our universe, or use the released calls). DE counts recomputed from the released
+  adj_p match the summary table (10 of 10). Match genes by Ensembl ID, not symbol.
+- **Extra resources in the paper:** 111 regulator clusters with downstream genes (`suppl_tables`), and
+  arrayed knockout RNA-seq in CD4 T cells (Freimer GSE171737; Weinstock), independent of the screen.
+  The paper uses OneK1K for its aging signature; don't use that as ground truth.
 
 ### Why not the Ota matched cell-line screens (profiled 2026-11-30)
 Script: `/tmp/claude-1000/-home-miltondp-projects-clamp-clamp-analyses-perturbseq/15a4e251-482f-40e8-bc5e-108f7a4f46f0/scratchpad/feas/screens.py`
@@ -118,9 +172,12 @@ has K562 GW (logFC + P) and four logFC-only essential screens:
   median 99 (656 ≥ 50), CD8 T median 139. Computed from
   `references/pseudobulk/PBMC_1k1k/cohort.csv` (nCells) × `truthFrac_v0.csv`.
   - The truth map merges the l2 labels (`CD4 Naive`, `CD4 TCM`, `CD4 TEM`, `CD4 CTL`,
-    `CD4 Proliferating`) into `CD4_T` (`workflow/config/pseudobulk.yaml`). A naive-only build needs
+    `CD4 Proliferating`, `Treg`) into `CD4_T` (`workflow/config/pseudobulk.yaml`). A naive-only build needs
     the raw l2 label (`predicted.celltype.l2`).
 - **Perez 2022:** 209 donors (lupus cohort plus controls; CD4 T counts unchecked).
+- The PBMC build used the `prepared` matrix (no cell-level data), so a cell-type build must use the
+  h5ad (`kind: h5ad`). It has 1,248,980 cells; the cohort keeps ~625k of them, so find out which
+  cells and why before Step 5.
 - `scripts/pseudobulk/build_pseudobulk.py` averages per-cell CPM per donor. It needs a cell-type
   filter (a config key per build) for a per-cell-type pseudobulk. Then reuse `preprocess.R` (k =
   elbow × 2) and the 10 fit rules.
@@ -157,10 +214,10 @@ All of it was tested there (45 tests in `scripts/perturbseq/tests/`):
   - Copy `CLAUDE.md` from the main checkout and `lib/module-evaluation/` from the Perturb-seq
     worktree. Move this file in as `PLAN.md`.
   - Check that `origin` is `miltondp/clamp-analyses`. Add a memory for the new worktree.
-- [ ] **Step 1: Zhu data-release check (go/no-go for the whole plan; no analysis).**
+- [x] **Step 1: Zhu data-release check (go/no-go for the whole plan; no analysis).**
   - Read the Cell paper and preprint (Methods, Data availability) and find the deposits (GEO,
     Zenodo, CELLxGENE, figshare, a lab site).
-  - Record everything under "Unknown" above, plus file sizes and formats.
+  - Record the release facts (done: Key facts), plus file sizes and formats.
   - Decide with the user:
     - **Go** if gene-level effects with p-values (or per-cell data we can realistically run
       limma-trend on) exist for the resting condition, and the measured genes overlap the OneK1K
@@ -232,3 +289,22 @@ One or two sessions; response capture only, since it needs logFC and no p-values
     the Perturb-seq worktree).
   - This plan was committed as `PLAN.md` and pushed to `origin/perturbseq-cd4t`.
   - Next: Step 1 (the Zhu data-release check).
+- 2026-11-30: **Step 1 done. Decision (user): go, with caveats.** The facts are in Key facts.
+  - Criteria as written: gene-level effects and p-values exist for Rest (pass); DE statistics cover
+    71.5% of the CD4 T universe, panel 81.5% (a narrow pass against ≳ 70%). The planned proxy, the
+    saved PBMC universe matched by symbol, gave 67.9%, a fail. The switch to the CD4 T h5ad build was
+    made **after** that number was seen, because the criterion names the CD4 T universe. That the
+    saved PBMC build uses an older annotation was found only afterwards, while checking why the
+    rebuild didn't match it; matching by Ensembl ID was also chosen then.
+  - Caveats Step 2 must settle before any score is computed:
+    - the screen condition, given that Rest is activated-then-rested (and Stim is a worse match);
+    - the TF headline, given that naive-state TFs have almost no downstream genes in Rest; pick the
+      regulator set by effect-size rules fixed in advance, not by which TFs look good;
+    - the regulon size floor and FDR rule (BH recomputed vs the released calls), flags dropped;
+    - the module universe: score only on genes with DE statistics, and protein-coding only?;
+    - whether screen reproducibility leaves room for method differences. Guide–guide r is 0.11 over all
+      genes (Rest, ≥ 10 downstream genes), but most genes are null there, so that understates
+      regulon-level agreement, while the 0.54 over significant genes overstates it. Estimate a proper
+      ceiling from `by_guide`/`by_donors` before relying on either.
+  - Nothing was downloaded in bulk; the 16.8 GB DE file waits for Step 3.
+  - Next: Step 2 (pre-registration, with the user).
