@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "verified_date": "2026-11-30",
-  "note": "SHA-256 values were computed locally on copies that match the upstream md5 (Figshare, S3) or S3 multipart ETag where one is published; humantfs publishes neither. S3 object versions are not public, so the Zhu files are pinned by SHA-256 and bytes, not by versionId. GWCD4i.DE_stats.by_guide.h5mu is deliberately absent: only the Rest rows that G0 needs are range-read (PLAN.md, Step 4).",
+  "note": "SHA-256 values were computed locally on copies that match the upstream md5 (Figshare, S3) or S3 multipart ETag where one is published; humantfs publishes neither. S3 object versions are not public, so the Zhu files are pinned by SHA-256 and bytes, not by versionId.",
   "assets": {
     "zhu_de_stats": {
       "path": "data/perturbseq/zhu2026/GWCD4i.DE_stats.h5ad",

@@ -3,9 +3,6 @@ perturbseq_cd4t:
   inputs_manifest: workflow/config/perturbseq_cd4t_inputs.json
   # K562 genome-wide screen (Ota et al. 2025), for control 2a.
   ota_manifest: workflow/config/perturbseq_inputs.json
-  output_root: output/03_model_biology/00_pseudobulk/08_perturbseq_cd4t
-  # Training cells. The CD4 builds get their own YAML (PLAN.md, Step 4), never a pseudobulk.yaml entry.
-  training_raw: data/pseudobulk/raw/PBMC_1k1k/PBMC_1k1k_raw.h5ad
   # Translation GO terms (in the pinned GO BP 2025 GMT) that exclude targets from the non-essential headline.
   translation_go_terms: ["GO:0006412", "GO:0002181", "GO:0032543"]
 
