@@ -7,8 +7,8 @@
 > **Where this lives:** worktree `/home/miltondp/projects/clamp/clamp-analyses-perturbseq-cd4t`,
 > branch `perturbseq-cd4t` (from `origin/main`). It was written 2026-11-30 in the abandoned
 > Perturb-seq worktree (`../clamp-analyses-perturbseq`, branch `perturbseq-benchmark`), which still
-> holds the code and outputs to reuse. Read that worktree's `PLAN.md` first, especially the last
-> Log entries (the external review and "Project stopped"): this plan exists because of them.
+> holds the code and outputs to reuse. Its `PLAN.md` has the history behind "Why" (the last Log
+> entries: the external review and "Project stopped"); it is long, so read it only if a step needs it.
 >
 > **Git remote:** always `origin` = `git@github.com:miltondp/clamp-analyses.git` (the user's account).
 > Never push to `upstream` (pivlab). Commit only when the user asks.
@@ -37,8 +37,8 @@ well they do it? It isn't guaranteed to favour CLAMP. Decide whether a result go
 
 ## Design principles (each one fixes a failure above)
 1. **Same cell type, varying in state.** Modules come from CD4 T-cell pseudobulk per donor (OneK1K;
-   Perez as replication), not from PBMC mixtures. Consider restricting to the `CD4 Naive` l2 label,
-   to match the screen's naive cells and to remove naive/memory composition (decide in Step 2).
+   Perez as replication), not from PBMC mixtures; `CD4 Naive` cells match the screen's naive cells
+   and remove naive/memory composition.
 2. **Controls that test the match:**
    - (a) the same CD4 T modules scored against the **K562 GW** regulons (already built in the
      Perturb-seq worktree);
@@ -142,7 +142,7 @@ methods are still reported. E = number eligible.
 
 ## Key facts
 
-### Zhu et al. (the new ground truth; details to verify in Step 1)
+### Zhu et al. (the new ground truth; checked in Step 1)
 - "Genome-scale perturb-seq in primary human CD4+ T cells maps context-specific regulators of T
   cell programs and human immune traits". Zhu, Dann, Yan, …, Ota, …, Satpathy, Pritchard, Marson.
   Preprint: bioRxiv doi 10.64898/2025.12.23.696273 (2025-12-23). Published: Cell 2026, doi
@@ -202,13 +202,13 @@ methods are still reported. E = number eligible.
     statistics** (2 of 86 on the panel), so the ribosome-dominance failure can't recur in the
     regulons, though it still can in the modules.
   - The rebuilt universes use every h5ad cell. The saved PBMC build uses 625,546 cells from a
-    prepared matrix with an older annotation, so absolute numbers may shift in Step 5.
+    prepared matrix with an older annotation.
 - **The released `adj_p_value` can't be reproduced by plain BH** over the stored genes. For A1BG and
   TCF7 the implied number of tests is ~12,370, above the 10,282 stored, and DESeq2's independent
   filtering drops 0 to 6,667 genes per row (ten Rest rows checked). Against plain BH over the stored
   p-values at FDR 10%: Jaccard 0.94–1.00 for 8 of the 10 perturbations, but **0.42 for LCK and 0.59
-  for TBX21**, where filtering was heavy. The regulon calls therefore depend on this choice: fix it in Step 2
-  (recompute BH on our universe, or use the released calls). DE counts recomputed from the released
+  for TBX21**, where filtering was heavy. The regulon calls therefore depend on this choice, which
+  Decisions fixes. DE counts recomputed from the released
   adj_p match the summary table (10 of 10). Match genes by Ensembl ID, not symbol.
 - **Extra resources in the paper:** 111 regulator clusters with downstream genes (`suppl_tables`), and
   arrayed knockout RNA-seq in CD4 T cells (Freimer GSE171737; Weinstock), independent of the screen.
@@ -239,11 +239,10 @@ has K562 GW (logFC + P) and four logFC-only essential screens:
 - The gold standard is noisy: even the same line gives r ≈ 0.6.
 - The TRADE paper (PMC11244993) reports that a typical essential-gene knockdown changes > 500 genes,
   against about 45 for a typical gene.
-- Verdict: these screens could show "matched beats mismatched", but can't compare methods. They're
-  used only as the fallback pilot (see below).
+- Verdict: these screens could show "matched beats mismatched", but can't compare methods. Not used.
 
 ### Training data
-- **OneK1K:** 776 donors (≥ 400 cells each, median 804). CD4 T cells per donor: median 384, 10th
+- **OneK1K, old PBMC cohort (not the training set; see Decisions):** 776 donors (≥ 400 cells each, median 804). CD4 T cells per donor: median 384, 10th
   percentile 214; 768 donors have ≥ 100. Other cell types: B cells median 70 (552 donors ≥ 50), NK
   median 99 (656 ≥ 50), CD8 T median 139. Computed from
   `references/pseudobulk/PBMC_1k1k/cohort.csv` (nCells) × `truthFrac_v0.csv`.
@@ -252,13 +251,16 @@ has K562 GW (logFC + P) and four logFC-only essential screens:
     the raw l2 label (`predicted.celltype.l2`).
 - **Perez 2022:** 209 donors (lupus cohort plus controls; CD4 T counts unchecked).
 - The PBMC build used the `prepared` matrix (no cell-level data), so a cell-type build must use the
-  h5ad (`kind: h5ad`). It has 1,248,980 cells; the cohort keeps ~625k of them, so find out which
-  cells and why before Step 5.
-- `scripts/pseudobulk/build_pseudobulk.py` averages per-cell CPM per donor. It needs a cell-type
-  filter (a config key per build) for a per-cell-type pseudobulk. Then reuse `preprocess.R` (k =
-  elbow × 2) and the 10 fit rules.
-- Fit cost: about as for OneK1K (one set of 10 methods ≈ 5 h of serial wall time, dominated by
-  CoGAPS, MOFA-FLEX and PLIER; see `references/runtime/pseudobulk/runtime_long.csv`).
+  h5ad (`kind: h5ad`). It has 1,248,980 cells; the cohort keeps ~625k of them (why: Step 5).
+- `build_cohort_manifest.py` and `build_pseudobulk.py` already filter cells by an obs column (`exclude:`) and donors
+  by `min_cells:`, so no new cell-type filter is needed. Only per-donor cell sampling (control 2b) is new.
+  `build_pseudobulk.py` averages per-cell CPM per donor, writes symbols only and averages duplicates; the
+  h5ad `var` holds the Ensembl IDs (`_index`).
+- **Never add a build to `pseudobulk.yaml`:** its `datasets:` become `DATASETS`, so they enter every pseudobulk aggregate,
+  and the file is an input of several rules (mtime reruns). Both scripts take `--config`.
+- Fit cost (the abandoned worktree's recorded OneK1K times: 776 donors, k = 130): CoGAPS 66–69 min,
+  MOFA-FLEX 62–81, PLIER 24–39, flashier about 23, CLAMP 6–15, NMF about 2, the rest seconds; about 3.4 h
+  serial per 10-method set (2 × 48 GB fits fit the local profile's 96 GB).
 
 ### Reusable code on branch `perturbseq-benchmark` (31 commits ahead of `origin/main`)
 All of it was tested there (45 tests in `scripts/perturbseq/tests/`):
@@ -278,94 +280,77 @@ All of it was tested there (45 tests in `scripts/perturbseq/tests/`):
 - K562 GW regulons for control 2a: `output/03_model_biology/00_pseudobulk/07_perturbseq/regulons/main/`
   in that worktree. **Rebuild them on the CD4 T universe**, since the universe comes from each
   training set's preprocessing gene list.
-- The Saelens paper and code are in `lib/module-evaluation/` (untracked; copy it).
+- The Saelens paper and code are in `lib/module-evaluation/` (untracked; copied).
 
 ## Steps (one per session)
 
-- [x] **Step 0: worktree.**
-  - `git fetch origin`. Branch from `origin/main`
-    (`git worktree add ../clamp-analyses-perturbseq-cd4t -b perturbseq-cd4t origin/main`). If the
-    Fig. 2a branch (`fig2-seed-variability`) has merged or has the variant machinery by then,
-    branch from it instead.
-  - Copy `CLAUDE.md` from the main checkout and `lib/module-evaluation/` from the Perturb-seq
-    worktree. Move this file in as `PLAN.md`.
-  - Check that `origin` is `miltondp/clamp-analyses`. Add a memory for the new worktree.
-- [x] **Step 1: Zhu data-release check (go/no-go for the whole plan; no analysis).**
-  - Read the Cell paper and preprint (Methods, Data availability) and find the deposits (GEO,
-    Zenodo, CELLxGENE, figshare, a lab site).
-  - Record the release facts (done: Key facts), plus file sizes and formats.
-  - Decide with the user:
-    - **Go** if gene-level effects with p-values (or per-cell data we can realistically run
-      limma-trend on) exist for the resting condition, and the measured genes overlap the OneK1K
-      CD4 T universe well (≳ 70%).
-    - Otherwise switch to the fallback pilot.
-- [x] **Step 2: pre-registration (with the user; no code).** Done; the list below is what it
-  was asked to settle, and **"Decisions" supersedes every proposal in it**. Write a "Decisions" section with:
-  - the training set (all CD4 T vs CD4 Naive only; OneK1K primary, Perez replication);
-  - the screen condition(s);
-  - the primary metric (proposed: F-aucodds on signed, non-essential regulons; the response-capture
-    harmonic mean as secondary);
-  - the module definition (both tails for every method);
-  - the baselines and controls 2a/2b;
-  - the go/no-go criteria, e.g. all of:
-    - the CD4 T screen beats K562 GW on the same modules, and beats B/NK modules;
-    - methods beat the co-expression baseline;
-    - the ranking survives ribosome removal;
-    - method gaps exceed the seed SD;
-  - where a positive or a negative result would go in the paper.
-- [ ] **Step 3: screen inputs.**
-  - A new manifest (`workflow/config/perturbseq_cd4t_inputs.json`, with sha256) and a fetch script
-    following `perturbseq_inputs.py`.
-  - DepMap 24Q4 `CRISPRInferredCommonEssentials` as a manifest entry (check its licence), and the
-    gene lists of GO:0006412, GO:0002181 and GO:0032543 from GO BP 2025 (the headline exclusions).
-  - `GWCD4i.by_guide.h5mu` (29.4 GB) for G0: look at its field names first (remote reads, unverified
-    so far), and download only what G0 needs.
+- [x] **Step 0: worktree.** Result: see Log.
+- [x] **Step 1: Zhu data-release check.** The go criterion was gene-level effects with p-values for Rest, and
+  measured genes covering ≳ 70% of the OneK1K CD4 T universe. Result: go, with caveats (Log).
+- [x] **Step 2: pre-registration.** Result: "Decisions".
+- [ ] **Step 3: migrate the code, then the screen inputs.**
+  - Migrate from the branch, don't rewrite: `git checkout perturbseq-benchmark -- scripts/perturbseq
+    scripts/inputs/perturbseq_inputs.py scripts/inputs/reference_inputs.py scripts/pseudobulk/plier.R
+    tests/test_perturbseq_inputs.py workflow/config/perturbseq_inputs.json`, and run the tests. (`plier.R` there
+    fails when PLIER ignores the seed; `perturbseq_inputs.py` is only for the Ota ZIP, control 2a.)
+  - Copy only what is needed from its `perturbseq.smk` into a new `perturbseq_cd4t.smk`: the regulon, module and
+    response rules and `ps_override()`. Not its `seed<s>`/`k<k>` variants, nor the `run_ora.R` and `ora_null` rules
+    (no pre-registered metric uses them). Link the local Ota copy with `perturbseq_source_root`; don't download 7.7 GB.
+  - A new manifest (`workflow/config/perturbseq_cd4t_inputs.json`: url, path, sha256, `"bundled": false`) and no
+    new fetch script: `reference_inputs.py --manifest … --only …` downloads and verifies direct HTTPS files
+    (copy the rule `fetch_pseudobulk_input`). It can't resume, so a dropped 16.8 GB transfer restarts.
+    Link the 4.4 GB h5ad with `--source-root ../clamp-analyses-perturbseq` and `pseudobulk_inputs.json`.
+  - DepMap 24Q4 `CRISPRInferredCommonEssentials` is a manifest entry (check its licence). The three translation
+    GO terms need no download: they are IDs in the config, looked up in `rules.pathway_prior.output` (the
+    pinned GO BP 2025 GMT; names end in "(GO:…)"). Don't use `go_bp.Hs.symbols.gmt`, another GO build.
+  - `GWCD4i.by_guide.h5mu` (29.4 GB): here, only list its fields and layout with remote reads. The G0 extract waits
+    for Step 4's recount and pair count.
   - Rule plus dry-run.
-- [ ] **Step 4: regulons.**
-  - `build_regulons.py` on the Zhu effects: BH per perturbation if raw p-values are given, own gene
-    dropped, signed sets, the essential/non-essential split.
-  - If only per-cell data exist: limma-trend per perturbation with Ota-style covariates, checked
-    against any released logFC.
-  - Follow the regulon order in Decisions. Recount the headline targets: < 300 stops the plan.
-  - Recount the K562 GW target-sign pairs for control 2a (the review's 620 is unverified): < 100 is
-    a no-go for G1.
-  - **Gate G0** (by-guide reliability), applied as written, before any fit.
+- [ ] **Step 4: gene universes, regulons and screen gates (no fits).** Rules and thresholds are in Decisions.
+  - Training builds first, because the scoring universe is their preprocessing gene list: CD4 Naive and all CD4 T, as
+    entries of a separate YAML (`workflow/config/perturbseq_cd4t_builds.yaml`, passed with `--config`; `exclude` every
+    other l2 label, `min_cells: 100`). Run `build_cohort_manifest.py`, `build_pseudobulk.py` and `preprocess.R`.
+    Expected donors: 850 and 980. Don't reuse Step 1's gene lists: they come from the 776-donor cohort.
+  - Symbol → Ensembl map: write an `ensembl<TAB>symbol` TSV from the h5ad `var` without the symbols that have more than one
+    Ensembl ID, and pass it to `build_regulons.py --id-map` (Zhu and K562 alike).
+  - Change `build_regulons.py` (the Decisions order, sign split, truncation, target class), with unit tests. Extract the
+    filtered DE_stats rows once (one rule); later rules read that file, not the 16.8 GB one.
+  - Build the Zhu regulons, then in this order, cheapest first: the recount check; the K562 GW regulons on the same
+    universe and the pair count for control 2a (the review's 620 is unverified); **G0**, range-reading only the
+    by-guide Rest rows it needs. The first failure stops the plan, so a failed count never reaches G0's reads
+    and nothing reaches a fit.
   - Review regulon sizes, TF coverage (GATA3, TCF7, LEF1, BCL11B, RUNX1/3, ETS1, …) and ribosome
     content with the user.
-- [ ] **Step 5: training data and fits.**
-  - Only if G0 and the recount passed.
-  - Find out why the 776-donor cohort keeps ~63% of those donors' cells.
-  - Add a cell-type filter to `build_pseudobulk.py` (donors with ≥ 100 cells of the type) and build the
-    CD4 Naive and all CD4 T pseudobulk from the h5ad's 981 donors. Perez waits for a go.
-  - Control 2b: naive CD4, B and NK pseudobulk, 100 random cells per donor, 384 donors, 5 draws.
-  - Symbol → Ensembl map (`build_pseudobulk.py` writes symbols and averages duplicates).
-  - `preprocess.R`, then 10 methods × (full fit + 5 replicates) on both training sets. Replicates keep the
-    full fit's gene list and k. Dry-run first; about 5 h serial per 10-method set, so ~60 h (~30 h
-    two at a time) plus the small control fits.
-- [ ] **Step 6: scoring code.**
-  - Migrate the scripts above.
-  - Change: `build_regulons.py` (the Decisions order, sign split, truncation), `ora_null.py` (fixed N),
-    `module_scores.py` (per-LV module half, saved OR matrix, weighted cluster bootstrap) and
-    `response_capture.py` (harmonic mean). `signed_z.check_genes` fails if replicates re-filter genes.
-  - Add: the co-expression and PC-rotation baselines. Each change gets unit tests.
-- [ ] **Step 7: score** the main design and controls 2a/2b for every method, seed and
-  pre-registered setting, into one summary table.
+- [ ] **Step 5: fits** (only if the recount, the pair count and G0 all passed).
+  - Find out why the 776-donor cohort keeps ~63% of those donors' cells (not a blocker).
+  - Control 2b builds: the same YAML with a per-donor cell-sampling key (100 cells, seed) added to `build_pseudobulk.py`;
+    it is the only new builder code.
+  - One new script derives a preprocessing folder from a full fit's `cpm_filt.csv` (donor list or gene list + k): row
+    stats and z-scores are recomputed, genes and k are not re-chosen. Replicates and 2b both use it, so
+    `signed_z.check_genes` stays strict. Check how `preprocessCLAMP` treats an already-filtered matrix first.
+  - A `runs` table in the config (build, donors, genes, k, seed, methods) covers the full fits, replicates and 2b draws;
+    the fit rules are reused with `use rule … with:` and `ps_override()`. Add `threads:` and `benchmark:` to the new
+    rules.
+  - Dry-run first. Estimates: 12 sets ≈ 41 h serial (~21 h two at a time), plus about 4–5 h for the 2b fits.
+    Launch the naive full fits and the 2b fits first, then the rest; every pre-registered fit still runs.
+- [ ] **Step 6: scoring code** (independent of the fits, so it may be written while Step 5 runs).
+  - `Ora` in `ora_null.py`: a `background="annotated"|"all"` argument (default `annotated`, so its `run_ora.R` validation
+    still holds). Every score here uses `all`, which fixes N at its source instead of in each caller.
+  - `module_scores.py`: per-LV module half and saved OR matrix. No weighted scorer: reduce the saved ORs to LVs × regulons
+    once and call the existing `scores()` with the drawn clusters' columns repeated (the paired cluster draw
+    is as in `scripts/archs4/drug_diseases/prepare_method_comparison.py`).
+  - `response_capture.py`: the harmonic mean is `harmonic()` of the row and column means of max |`Response.r()`|.
+  - Add: the co-expression and PC-rotation baselines. They write `Z.csv`/`B.csv` like a fit, so the same rules score them.
+    Each change gets unit tests.
+- [ ] **Step 7: score** everything in Decisions (main design, replicates, baselines, controls 2a/2b, secondary
+  and sensitivity settings) into one summary table.
 - [ ] **Step 8: go/no-go review.**
-  - Apply the Step 2 criteria as written.
+  - Apply the gates in Decisions as written.
   - Optionally rerun the two reviewer agents (functional genomics; methods/statistics) on the
     results, and **check any quantitative claim they make before relying on it** (that's how the
     ribosome problem was found).
   - Log the decision.
-- [ ] **Step 9 (only if go): report.** Notebook, panel and manuscript text.
-
-## Fallback pilot (only if Step 1 is no-go)
-One or two sessions; response capture only, since it needs logFC and no p-values:
-- Score Ota's HepG2 screen against GTEx v8 liver modules (226 RNA-seq samples; local
-  sample attributes at `/mnt/gtex_v8/phenotypic/`) and against OneK1K CD4 T modules.
-- Use a few methods (CLAMPfull, PLIER, ICA, PCA) with seeds, plus the co-expression baseline.
-- HepG2's shared-response PC1 isn't ribosomal (2 RP genes in its top 100), unlike Jurkat's.
-- Stop unless matched clearly beats mismatched **and** the methods differ beyond seed noise. Even
-  then, it compares methods only on core-machinery programs; say so.
+- [ ] **Step 9 (only if go): Perez replication and report**, with the placement in Decisions.
 
 ## Log
 - 2026-11-28: first version written (Ota cell lines matched to tissues). Nothing run.
