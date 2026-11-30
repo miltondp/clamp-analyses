@@ -7,7 +7,7 @@
 > **Where this lives:** worktree `/home/miltondp/projects/clamp/clamp-analyses-perturbseq-cd4t`,
 > branch `perturbseq-cd4t` (from `origin/main`). It was written 2026-11-30 in the abandoned
 > Perturb-seq worktree (`../clamp-analyses-perturbseq`, branch `perturbseq-benchmark`), which still
-> holds the code and outputs to reuse. Its `PLAN.md` has the history behind "Why" (the last Log
+> holds the outputs and the rules not copied yet. Its `PLAN.md` has the history behind "Why" (the last Log
 > entries: the external review and "Project stopped"); it is long, so read it only if a step needs it.
 >
 > **Git remote:** always `origin` = `git@github.com:miltondp/clamp-analyses.git` (the user's account).
@@ -213,13 +213,14 @@ methods are still reported. E = number eligible.
 - **By-guide file layout** (`GWCD4i.DE_stats.by_guide.h5mu`, range reads 2026-11-30; re-checked by hand, except the last sub-bullet):
   - `/mod/guide_1` (33,488 rows) and `/mod/guide_2` (26,078), same 10,282 Ensembl genes in the same order as DE_stats.
     Layers are contiguous, uncompressed float64: row i starts at `offset + 82256 i`. Offsets: guide_1 zscore 13791760736,
-    p_value 11037171808; guide_2 zscore 27279350862, p_value 25134278894.
+    p_value 11037171808; guide_2 zscore 27279350862, p_value 25134278894. Valid only for ETag
+    `2e6705636ebaa276c7bc7c5a148ad096-3508`, so send it as `If-Match` (checked: a mismatch gives 412).
   - Rest rows: 11,287 in DE_stats, 11,110 in guide_1, 8,323 in guide_2 (all of them in guide_1), so **8,323 have both**.
     They are interleaved (about 8,300 runs per layer: one GET each, 685 MB per layer per guide for all 8,323).
   - **The six obs columns checked are pooled copies of DE_stats** (n_cells_target, ontarget_significant, n_downstream,
     ontarget_effect_size, n_guides, single_guide_estimate: 0 differences in 33,374 and 26,040 matched rows). They say
     nothing about a guide. 114 guide_1 and 38 guide_2 rows have no labels and are absent from DE_stats.
-  - `n_guides` isn't the availability test: 2,125 Rest targets have n_guides = 2 but not both by-guide estimates, and
+  - **A target has estimates for both guides if its key is in `guide_2`.** `n_guides` isn't the test: 2,125 Rest targets have n_guides = 2 but not both by-guide estimates, and
     493 flagged `single_guide_estimate` have both.
   - From the layout agent, not re-checked: there is no guide ID column, and stored `guide_correlation_all` isn't the
     Pearson r of the by-guide z-scores (closer to that of log_fc).
@@ -275,8 +276,7 @@ has K562 GW (logFC + P) and four logFC-only essential screens:
   MOFA-FLEX 62–81, PLIER 24–39, flashier about 23, CLAMP 6–15, NMF about 2, the rest seconds; about 3.4 h
   serial per 10-method set (2 × 48 GB fits fit the local profile's 96 GB).
 
-### Reusable code on branch `perturbseq-benchmark` (31 commits ahead of `origin/main`)
-Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an earlier "45" was stale):
+### Migrated code (from `perturbseq-benchmark` in Step 3; 44 tests in `scripts/perturbseq/tests/`)
 - `scripts/perturbseq/build_regulons.py`: per-column BH, own-gene drop, size filter, Jaccard
   collapse, and a universe from a preprocessing gene list.
 - `ora_null.py`: a vectorized clusterProfiler-equivalent ORA plus a permutation null; it matches
@@ -301,19 +301,16 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
 - [x] **Step 1: Zhu data-release check.** The go criterion was gene-level effects with p-values for Rest, and
   measured genes covering ≳ 70% of the OneK1K CD4 T universe. Result: go, with caveats (Log).
 - [x] **Step 2: pre-registration.** Result: "Decisions".
-- [x] **Step 3: migrate the code, then the screen inputs.** Result: Log. The inputs target is
-  `perturbseq_cd4t_inputs` in `workflow/rules/perturbseq_cd4t.smk` (run it with
-  `--config perturbseq_source_root=/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/ota2025/extracted`).
-  Planned here but deferred (user, 2026-11-30): the regulon rule to Step 4, `ps_override()` to Step 5 and the module and
-  response rules to Step 6, where they can be dry-run. Copy them from `perturbseq-benchmark:workflow/rules/perturbseq.smk`, without
-  the `seed<s>`/`k<k>` variants and the `run_ora.R` and `ora_null` rules (no pre-registered metric uses them).
+- [x] **Step 3: migrate the code, then the screen inputs.** Result: Log. Target `perturbseq_cd4t_inputs`
+  (`workflow/rules/perturbseq_cd4t.smk`), run with
+  `--config perturbseq_source_root=/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/ota2025/extracted`.
 - [ ] **Step 4: gene universes, regulons and screen gates (no fits).** Rules and thresholds are in Decisions.
   - Training builds first, because the scoring universe is their preprocessing gene list: CD4 Naive and all CD4 T, as
     entries of a separate YAML (`workflow/config/perturbseq_cd4t_builds.yaml`, passed with `--config`; `exclude` every
     other l2 label, `min_cells: 100`). Run `build_cohort_manifest.py`, `build_pseudobulk.py` and `preprocess.R`.
     Expected donors: 850 and 980. Don't reuse Step 1's gene lists: they come from the 776-donor cohort.
-  - Copy the regulon rule (see Step 3) and add the translation GO IDs from `perturbseq_cd4t.yaml`, looked up in
-    `rules.pathway_prior.output` (names end in "(GO:…)"; not `go_bp.Hs.symbols.gmt`, another GO build).
+  - Copy `perturbseq_regulons` from `perturbseq-benchmark:workflow/rules/perturbseq.smk`, with the translation GO IDs
+    from `perturbseq_cd4t.yaml` looked up in `rules.pathway_prior.output` (names end in "(GO:…)"; not `go_bp.Hs.symbols.gmt`, another GO build).
   - Join Zhu rows by index key, never by position. The own gene and the target class come from `target_contrast`, not
     from the key: 51 rows differ (`AKAP2_Rest` is ENSG00000157654). 4 targets have a symbol instead of an Ensembl ID.
   - Symbol → Ensembl map: write an `ensembl<TAB>symbol` TSV from the h5ad `var` without the symbols that have more than one
@@ -322,9 +319,10 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
     filtered DE_stats rows once (one rule); later rules read that file, not the 16.8 GB one.
   - Build the Zhu regulons, then in this order, cheapest first: the recount check; the K562 GW regulons on the same
     universe and the pair count for control 2a (the review's 620 is unverified); **G0**, range-reading only the
-    by-guide Rest rows it needs (layout in Key facts). "By-guide estimates exist for both guides" = the key is
-    in `guide_2` (all its Rest keys are also in `guide_1`); `n_guides` doesn't say so. The first
+    by-guide Rest rows it needs (layout, availability test and ETag in Key facts). The first
     failure stops the plan, so a failed count never reaches G0's reads and nothing reaches a fit.
+  - Reuse `obs_values`, `read_h5_string` and `h5_gene_names` (`scripts/pseudobulk/common.py`) for the h5ad strings.
+    `pseudobulk_inputs.RemoteZipFile` is the model for the range reads, but it reads 4 MiB ahead, so not as is.
   - Review regulon sizes, TF coverage (GATA3, TCF7, LEF1, BCL11B, RUNX1/3, ETS1, …) and ribosome
     content with the user.
 - [ ] **Step 5: fits** (only if the recount, the pair count and G0 all passed).
@@ -335,12 +333,15 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
     stats and z-scores are recomputed, genes and k are not re-chosen. Replicates and 2b both use it, so
     `signed_z.check_genes` stays strict. Check how `preprocessCLAMP` treats an already-filtered matrix first.
   - A `runs` table in the config (build, donors, genes, k, seed, methods) covers the full fits, replicates and 2b draws;
-    the fit rules are reused with `use rule … with:` and `ps_override()` (copied now; see Step 3). Add `threads:` and `benchmark:` to the new
-    rules.
+    the fit rules are reused with `use rule … with:` and `ps_override()` (copy it from the same
+    file). Add `threads:` and `benchmark:` to the new rules.
   - Dry-run first. Estimates: 12 sets ≈ 41 h serial (~21 h two at a time), plus about 4–5 h for the 2b fits.
     Launch the naive full fits and the 2b fits first, then the rest; every pre-registered fit still runs.
 - [ ] **Step 6: scoring code** (independent of the fits, so it may be written while Step 5 runs).
-  - Copy the module and response rules first (see Step 3).
+  - Copy `perturbseq_signed_z` and its helpers (`ps_genes_file`, `ps_regulon_file`, `PS_WC`), then the module and response
+    rules, from the same file. Not its `seed<s>`/`k<k>` variants nor the `run_ora.R` and `ora_null` rules. Drop what only
+    those used: `--b`, `--out-neg` and `--out-manifest` of `signed_z.py`, and the `zscore` module definition. Help texts
+    that say `perturbseq.yaml` mean `perturbseq_cd4t.yaml`.
   - `Ora` in `ora_null.py`: a `background="annotated"|"all"` argument (default `annotated`, so its `run_ora.R` validation
     still holds). Every score here uses `all`, which fixes N at its source instead of in each caller.
   - `module_scores.py`: per-LV module half and saved OR matrix. No weighted scorer: reduce the saved ORs to LVs × regulons
@@ -413,7 +414,8 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
     failures; I used a testable-fraction rule instead, since missing coverage isn't failed replication.
   - Next: Step 3 (screen inputs: manifest, fetch script, gene lists; dry-run first).
 - 2026-11-30: **Step 3 done.** No regulon, score or gate was computed.
-  - Code migrated (16 files, identical to the branch); 44 Perturb-seq and 41 repo tests pass.
+  - Code migrated (16 files, identical to the branch; `celltype_score.R` has no planned use and could be dropped);
+    44 Perturb-seq and 41 repo tests pass.
   - New: `workflow/config/perturbseq_cd4t.yaml`, `perturbseq_cd4t_inputs.json`, `workflow/rules/perturbseq_cd4t.smk`, and two
     lines in the Snakefile. No other rule references them. Dry-runs
     before and after gave the same job counts (7 targets) or the same error (5 that already failed, including `all`:
@@ -424,8 +426,8 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
     (added because no step listed it; 1,639 TFs, identical to Step 1's copy)** and the GO BP 2025 GMT.
   - S3 object versions aren't public (403), so the Zhu files are pinned by sha256 and size. humantfs publishes no checksum, so
     Lambert is pinned by the sha256 computed here. `reference_inputs.py --check` passes on all four files.
-  - `reference_inputs.py` can't resume, so the big file was fetched with `curl -C -` and verified by hand. The rule only
-    restarts from zero if the file is missing.
+  - `reference_inputs.py` can't resume, so the big file was fetched with `curl -C -` and verified by hand. The rule's
+    output is write-protected and has no retries, so a forced rerun fails instead of deleting it.
   - The OneK1K h5ad (into `../clamp-analyses-perturbseq`) and the Ota files (into `lv-qtl-exploration`) are symlinks outside this
     worktree, and break if those folders go.
   - **Seen before G0 (no threshold changed):** guide availability over all Rest targets (8,323 of 11,287, and 5,200 of
@@ -433,4 +435,6 @@ Migrated in Step 3, byte-identical (44 tests in `scripts/perturbseq/tests/`; an 
     also compared, unasked, guide–guide and pooled–guide z-score correlations on 25 distinct Rest targets, and
     z = log_fc/lfcSE on 4 guide_1 rows; that is near what G0 tests. No AUROC, replication rate or headline testable
     fraction was computed.
+  - Deferred (user): the regulon rule to Step 4, `ps_override()` to Step 5, the module and response rules to Step 6,
+    where they can be dry-run.
   - Next: Step 4 (builds, regulons, screen gates).
