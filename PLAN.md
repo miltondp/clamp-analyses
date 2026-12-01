@@ -438,3 +438,75 @@ has K562 GW (logFC + P) and four logFC-only essential screens:
   - Deferred (user): the regulon rule to Step 4, `ps_override()` to Step 5, the module and response rules to Step 6,
     where they can be dry-run.
   - Next: Step 4 (builds, regulons, screen gates).
+- 2026-11-30: **Pilot approved (user), logged before any module was scored against Zhu.** Why: the answer to "is this
+  data useful" came only at Step 8. It comes before Step 4; Steps 4–9 wait for its verdict.
+  - What: naive CD4 build (850 donors expected), G0, then 8 models fitted once (CLAMPbase, CLAMPfull, PLIER, PCA, ICA, NMF, flashier,
+    GSS; seed 123) and scored on **all** Rest headline regulons with the Decisions rules, next to the existing PBMC fits and
+    their seed refits. Throwaway script `output/pilot_cd4t/pilot.py`; no rules. Controls: co-expression baseline, 100 PC
+    rotations, K562 pairs, permutation floor, Stim8hr ceiling (k PCs of its z profiles; context only). No B/NK control, no replicates.
+  - Verdict, independent of CLAMP's rank: (1) G0 as written, fail = stop; (2) ≥ half of eligible models above the
+    co-expression baseline and the rotations' 97.5th percentile; (3) mean Zhu − K562 over eligible models has CI above 0
+    (< 100 pairs = no-go); (4) ≥ 1/3 of pairs separated by the cluster bootstrap (CI excludes 0; no replicates here), also after
+    dropping the two models with the most separated pairs. All yes = build the full version. 1–3 yes, 4 no = valid but
+    can't rank. 1–3 clearly no (CI below 0, or no eligible model above baselines) = stop. Anything else = unclear.
+  - If it succeeds: CoGAPS and MOFA-FLEX on the same build next; they don't change the verdict.
+  - A half split of the targets was considered and dropped (user): the rules are fixed and both halves would score the same fits.
+    **Consequence:** this is the first look at the Rest headline scores; any later rule change is post hoc and is
+    reported next to the original.
+  - Counts seen while planning, no module scored (Step 1's naive gene list): 5,541 targets pass KD and flags; 1,782 signed
+    headline sets from 1,088 targets (1,778 from 1,086 after collapse); 618 z-profile clusters, the largest 150 and 91; 504 K562 pairs (310 targets).
+  - Readings of Decisions fixed before any score: (a) G0 runs on the collapsed headline sets in the naive scoring universe; for each set
+    and each ordered guide pair a→b, guide a's BH 10% genes (over all DE genes, own gene dropped, right sign, in the universe) are tested
+    in b's signed z against the rest of the universe; Wilcoxon p is BH-adjusted over all such tests. (b) RP/MRP genes are matched by exact
+    name patterns, since a prefix match also catches kinases such as RPS6KA1. (The planning counts used the prefix.) (c) K562 regulons use
+    the same q < 10%. (d) Bootstrap clusters come from the naive universe's collapsed targets, with the own gene zeroed.
+    (e) The co-expression and rotation baselines are computed on all preprocessed genes, then ranked within the universe.
+- 2026-11-30: **Pilot, Stage A: G0 FAILS. Stopped as pre-registered: no fits, no module scored against Zhu.**
+  - Naive CD4 build: 850 donors (as pre-registered), k = 102, 12,700 genes. Headline: 1,779 sets from 1,088 targets
+    after collapse (1,090 targets before), 614 clusters, universe 9,117; the < 300 recount gate passes. (The K562 pair count was not computed
+    on this build.)
+  - **G0:** 1,315 of 1,779 sets testable (73.9%; gate ≥ 50%, pass). Of the testable, **360 pass (27.4%; gate ≥ 50%, fail)**: 632 fail because
+    neither guide has ≥ 10 genes of its own at 10% FDR, 323 have a direction tested that fails (AUROC < 0.65 or Wilcoxon q ≥ 0.05).
+  - **Checks that it isn't a bug** (post hoc, not the gate): each guide's z correlates 0.75 with the pooled z of its own target and 0.02 with
+    another target's; the targeted gene has median z −7 in both guides; mismatched pairs give AUROC 0.51 (11.5% ≥ 0.65).
+  - **Why, as far as this shows:** a guide alone has median 6 DE genes in the universe against 67 in the pooled estimate, so most sets have nothing
+    to test. Sets that do get tested split by strength: of the testable sets with at least one direction tested (683), 53% pass, and 84% of those with 200–500 genes
+    (18% of 10–20). Guide–guide r over all genes is 0.15 (median). This can't tell "the regulons are wrong" from "half the data is too thin".
+  - **Post hoc, descriptive only:** the 360 passing sets come from 242 targets (37 TFs) in 132 clusters (largest 33, 27, 9) and have median size 238; 0 genes are in > 20% of them.
+    By set size (all headline sets): 49 of 918 with < 50 genes pass, 107 of 514 with 50–199, 204 of 347 with 200–500. Only strong responses replicate. 242 is below the
+    300-target recount floor, so a design on these would need a new, logged pre-registration.
+  - Steps 4–9 wait for the user's decision. Uncommitted: PLAN.md only; the pilot script and G0 cache are in `output/pilot_cd4t/` (gitignored).
+- 2026-11-30: **Correction after the G0 failure (user asked whether the data or the paper is wrong). Neither is; G0 was badly calibrated.**
+  Scripts `output/pilot_cd4t/g0_calib.py`, `g0_guides.py`; still no module scored. Everything here is post hoc.
+  - Right data: sha256 and ETags match; pooled z vs (z1+z2)/√2 has median r 0.963; my DE counts vs the authors' n_downstream, r 0.979;
+    my per-target guide r vs their stored one, r 0.849 (medians 0.149 on z, 0.11 theirs). They themselves report r ≈ 0.11 over all genes.
+  - Real biology: different target genes with known shared function have correlated pooled responses: Mediator (6 genes) 0.41, SAGA (7) 0.47, AHR/ARNT/AIP 0.46,
+    FOXO1/KLF2 0.34, against a random-pair 95th percentile of 0.26. Not all: LCK–ZAP70 0.16, STAG2–NIPBL 0.21, NFKB1/NFKB2/CHUK −0.05 (2–3 genes each).
+  - **G0 was near-unpassable:** if both guides had exactly the same true effects (pooled z where pooled q < 10%), the simulated pass rate is 57% (49% winner-shrunk)
+    against the 50% gate; with broad weak effects, 9%. I fixed the gate without this check. The 632 "nothing to test" failures are mostly
+    lack of power.
+  - **But the gap is real:** observed 27% vs 49–57%. Where a direction was testable, 53% of sets pass against about 99% simulated. A weak
+    second guide explains only part: with both guides' target gene at z < −3, 63% of directions pass. So some regulons mix guide-specific or off-target responses.
+  - What stands: the guide-agreement failure is recorded as it happened. What was wrong: reading it as "the key is too noisy", and stopping on it
+    without knowing the gate could be passed. **No decision yet:** whether the pilot goes on, with G0 as a descriptor, is the user's call.
+- 2026-11-30: **Pilot amendment (user approved), logged before any module was scored.** Post hoc: it follows the G0 failure and must be labelled so in any report.
+  1. G0 becomes a descriptor: reported as failed and as miscalibrated, not a stop. The verdict rests on questions 2–4 of the pilot
+     (beats no-method modules; beats K562; separates methods), with the thresholds unchanged.
+  2. Two regulon sets are scored: all collapsed headline sets (main) and the sets that pass G0 (secondary: `replicated`, 360 in the naive universe).
+     The verdict uses the main set; the secondary set is reported next to it.
+  3. The Stim8hr ceiling is used to interpret: a low ceiling means the key can't rank methods; a high ceiling with methods near the no-method bars means the methods
+     or the cell mismatch are the limit. It isn't a gate.
+  The verdict code (`pilot.py verdict`) is written before the first score.
+- 2026-11-30: **Pilot result: STOP (pre-written rules; `output/pilot_cd4t/verdict_naive.json`, `summary.csv`).** First scores seen; G0 is a descriptor here.
+  Naive CD4, 850 donors, k = 102, 1,779 regulons, 614 clusters, 8 models fitted once (CLAMP 10 min; flashier and PLIER about 25 min).
+  - **Q2 fails: 0 of 7 eligible models beat the no-method modules.** F-aucodds (95% CI): co-expression **0.160** (0.146–0.175); CLAMPbase 0.092, ICA 0.085, CLAMPfull 0.084, PLIER 0.081,
+    flashier 0.076, PCA 0.056, NMF 0.056; GSS 0.037 (not eligible, 26 LVs). Scaled PC rotations: mean 0.084, 97.5th 0.094, so no model beats even those. Ceiling (Stim8hr PCs) 0.325, permutation floor 0.002.
+  - **Q3 fails clearly: the K562 key fits better than the CD4 key.** 506 pairs; mean Zhu − K562 = −0.029 (CI −0.036 to −0.021); negative for 7 of 7.
+  - Q4 passes (15/21 pairs separated; 5/10 after dropping NMF and PCA), but that only says the models differ, not that they're right.
+  - Secondary set (360 replicated): same pattern (co-expression 0.259; models at most 0.121).
+  - PBMC fits (wrong cells, context): co-expression 0.221, models at most 0.164; every model scores **higher** than on naive CD4
+    (k = 130 vs 102 and slightly different universes, so this isn't a controlled comparison; the plan's same-genes, same-regulons PBMC vs naive comparison was not run).
+  - Post hoc, not part of the verdict: without the two largest z-profile clusters, co-expression 0.153 vs at most 0.080 for CLAMPfull, ICA, PLIER and PCA (the
+    others weren't checked). It hits regulons with every LV (100%) against 25–37% of the LVs of PLIER, CLAMPfull and ICA.
+  - Reading (interpretation): modules from resting blood match the K562 screen better than the T-cell one, and the matched cell type brings no advantage, so this design mostly measures generic co-expression.
+  - Not tested: B/NK control, replicates, CoGAPS and MOFA-FLEX (the Stage C condition isn't met), all CD4 T, Stim, Perez.
