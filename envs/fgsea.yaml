@@ -1,0 +1,21 @@
+# fgsea at a pinned Bioconductor git revision (installed by fgsea.post-deploy.sh), separate from clamp-analyses:
+# that env's locked fgsea 1.32.2 is used by clusterProfiler and the CRISPR step and must not change.
+name: fgsea
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.5
+  - r-rcpp
+  - r-bh
+  - r-data.table
+  - r-ggplot2
+  - r-cowplot
+  - r-fastmatch
+  - r-matrix
+  - r-scales
+  - r-jsonlite
+  - bioconductor-biocparallel
+  - compilers
+  - make
+  - git

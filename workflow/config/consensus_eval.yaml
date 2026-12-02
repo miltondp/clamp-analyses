@@ -11,6 +11,7 @@ consensus_eval:
       reference_dir: data/legacy_archs4/canonical_{model}   # staged copy of the con_ref model, for the export byte check
       legacy_flags: data/legacy_archs4/consensus_6reps/noise_flags.csv   # re-thresholded by cev_flags
       legacy_flags_r2: 0.25   # noise_r2 the legacy flags were written at
+      gene_properties: data/legacy_archs4/noise_inputs/gene_properties.csv   # cDNA length and GC%, leakage only
       genes: 18423
   # Frozen legacy sets, rebuilt with the unchanged cluster_metalv.py and checked against
   # their external Z (max|dZ| < reproduce_tol, same names) and legacy member lists.
@@ -18,10 +19,12 @@ consensus_eval:
   reproduce:
     cl_c050_m4_r015: {linkage: complete, min_cos: 0.5, min_models: 4, noise_r2: 0.15,
                       external: data/clamp_archs4/consensus/Z_4reps.csv,
-                      members: data/legacy_archs4/consensus_4reps/mgm_mapping.csv}
+                      members: data/legacy_archs4/consensus_4reps/mgm_mapping.csv,
+                      legacy_ora: data/legacy_archs4/consensus_4reps/ora}
     cl_c050_m6_r025: {linkage: complete, min_cos: 0.5, min_models: 6, noise_r2: 0.25,
                       external: data/clamp_archs4/consensus/Z_6reps.csv,
-                      members: data/legacy_archs4/consensus_6reps/mgm_mapping.csv}
+                      members: data/legacy_archs4/consensus_6reps/mgm_mapping.csv,
+                      legacy_ora: data/legacy_archs4/consensus_6reps/ora}
   # Grids: the .smk expands each into set names ({grid}_{linkage}_{dist initial}{min_<dist>}_f{min_frac}_r{noise_r2}_{combine},
   # e.g. hier_complete_c050_f04_r015_median) and resolves min_models = ceil(min_frac x runs in the subset). The reproduce sets above are also
   # built by cev_hier_set (absolute min_models) and checked against the cluster_metalv.py output.
@@ -58,9 +61,31 @@ consensus_eval:
     split_half: {n_splits: 10, seed: 1}
     loro: true
     nulls: {gene_perm: {n_perm: 1, seed: 2}, label_perm: {n_perm: 3, seed: 2}}
+    # Biology (PLAN 2.3). ORA engine: cev.ora, checked against the legacy run_ora.R tables (cev_bio_check, tol
+    # check_tol). A term is a hit at p.adjust < archs4.ora.fdr with an overlap of >= min_count genes: without the
+    # floor, Azimuth's 5-10 gene terms hit 14-21% of gene-shuffled LVs. CLAMP's prior was C2ALL + Reactome +
+    # CellMarker, so canonical/cellmarker are in-sample and only bp/azimuth are held out (bp overlaps Reactome).
+    # strong_p: an LV is strong if its best hit has p < strong_p. top_n_alt: repeat of the held-out ORA at fewer
+    # top genes, since top_n is the gene set the topj sets cluster on. summary_*: in-sample CLAMP pathways.
+    # leak_r: |r| with cDNA length or GC that counts as leakage.
+    bio: {databases: [bp, canonical, cellmarker, azimuth], held_out: [bp, azimuth], min_count: 3, strong_p: 1.0e-10,
+          top_n_alt: 50, summary_auc: 0.7, summary_fdr: 0.05, leak_r: 0.2, null_seed: 4, check_tol: 1.0e-9,
+          # GSEA half: R fgsea vs ORA. Benchmark LVs are drawn from the run LVs (not the 16 Z_4reps LVs of the
+          # pilot). rankings as in scripts/consensus_eval/fgsea.R; locked_rankings also run on fgsea 1.32.2
+          # (clamp-analyses) on the null and pair LVs only, as a version check. seed_reps: repeats of the n_seed LVs.
+          gsea: {n_pairs: 500, n_null: 500, n_planted: 200, strengths: [0.1, 0.2, 0.4], planted_size: [30, 300],
+                 n_hub: 100, n_seed: 100, seed: 5, top_n: 185, rankings: [raw_p1, log1p_p1, rank0],
+                 locked_rankings: [raw_p1, log1p_p1, rank0], seed_reps: [2, 3, 4, 5], ora_top: [185, 50],
+                 run_seed: 6, threads: 16,
+                 shortlist: [cl_c050_m4_r015, cl_c050_m6_r025, hier_complete_c070_f04_r015_median,
+                             hier_complete_c060_f05_r015_median, hier_average_c070_f04_r015_median,
+                             hier_average_c060_f05_r015_median, topj_complete_j020_f05_r015_median,
+                             topj_average_j030_f04_r015_median, topj_average_j020_f04_r015_median],
+                 shortlist_rankings: [raw_p1, log1p_p1, rank0]}}
     headline: [n_lvs, median_overlap_to_consensus, frac_redundant_c0.5, recall_c0.9, recall_multi_c0.9,
                sh_share_c0.9_all, sh_share_c0.9_multi, sh_jshare_j0.25_all, sh_jshare_j0.25_multi,
-               loro_recovery_c0.9_all, loro_recovery_j0.25_all]
+               loro_recovery_c0.9_all, loro_recovery_j0.25_all,
+               bp_best_multi, yield_bp_strong_multi, leak_r0.2]
   resources:
     export: {mem_mb: 16000, runtime: 30}   # readRDS peaks at ~12 GB
     zcache: {mem_mb: 16000, runtime: 30}
@@ -68,3 +93,5 @@ consensus_eval:
     linkage: {mem_mb: 16000, runtime: 30, threads: 4}   # condensed distance 0.9 GB + linkage copy
     eval: {mem_mb: 16000, runtime: 60, threads: 4}
     check: {mem_mb: 4000, runtime: 30}     # zcache/reproduction checks and the report (peak ~2 GB)
+    bio: {mem_mb: 16000, runtime: 60}
+    gsea: {mem_mb: 32000, runtime: 600, threads: 16}

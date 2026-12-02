@@ -511,15 +511,372 @@ rule cev_compare:
         "--single-gene {CEV_EVAL[single_gene]} --out-dir {params.out} > {log} 2>&1"
 
 
+# ============================================================
+# Step 5: biological metrics (PLAN 2.3): ORA, coherence and gene-level leakage for every set
+# ============================================================
+
+CEV_BIO = CEV_EVAL["bio"]
+
+
+def cev_bio_db(db):
+    """One ORA database as run.py bio-terms wants it (paths and sizes from a4_metalv_ora_args)."""
+    a = a4_metalv_ora_args(db)
+    d = {"name": db, "path": a["path"], "type": a["type"], "min_size": a["min_size"], "max_size": a["max_size"]}
+    src = A4_CFG["ora"]["databases"].get(db, {})
+    d.update({"exclude_regex": src["exclude_term_regex"]} if "exclude_term_regex" in src else {})
+    d.update({k: src[k] for k in ("sheet", "term_column", "gene_column") if k in src})
+    return d
+
+
+rule cev_bio_terms:
+    """Every ORA database as a terms x genes matrix on the cache universe, read once."""
+    input:
+        z=rules.cev_zcache.output,
+        dbs=ancient([a4_metalv_ora_args(db)["path"] for db in CEV_BIO["databases"]]),
+        script=CEV_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        f"{CEV_A4}/bio/terms.npz",
+    log:
+        f"{CEV_A4}/bio/terms.log",
+    params:
+        dbs=json.dumps([cev_bio_db(db) for db in CEV_BIO["databases"]]),
+    resources:
+        mem_mb=CEV_RES["check"]["mem_mb"],
+        runtime=CEV_RES["check"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "python {input.script} bio-terms --z-cache {input.z} --dbs '{params.dbs}' --out {output} > {log} 2>&1"
+
+
+rule cev_bio_check:
+    """cev.ora == the legacy run_ora.R tables of both reproduce sets, and the gene test == the legacy gene_flag."""
+    input:
+        z=rules.cev_zcache.output,
+        terms=rules.cev_bio_terms.output,
+        sets=expand(f"{CEV_A4}/sets/{{set}}/full/Z.npy", set=CEV_REPRO),
+        ora=ancient([f"{v['legacy_ora']}/{db}/enrichment.csv.gz" for v in CEV_REPRO.values() for db in CEV_BIO["databases"]]),
+        props=ancient(CEV_A4_CFG["gene_properties"]),
+        flags=ancient(CEV_A4_CFG["legacy_flags"]),
+        script=CEV_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        f"{CEV_A4}/checks/bio.ok",
+    log:
+        f"{CEV_A4}/checks/bio.log",
+    params:
+        sets=lambda wc, input: " ".join(os.path.dirname(p) for p in input.sets),
+        ora=" ".join(v["legacy_ora"] for v in CEV_REPRO.values()),
+    resources:
+        mem_mb=CEV_RES["bio"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "python {input.script} bio-check --z-cache {input.z} --terms {input.terms} --set-dirs {params.sets} "
+        "--ora-dirs {params.ora} --gene-properties {input.props} --flags {input.flags} "
+        "--top-n {A4_CRISPERCAS_CFG[top_n]} --fdr {A4_CFG[ora][fdr][0]} --tol {CEV_BIO[check_tol]} "
+        "--out {output} > {log} 2>&1"
+
+
+rule cev_bio_runs:
+    """ORA of every run LV (members of the sets) and one baseline row per run."""
+    input:
+        z=rules.cev_zcache.output,
+        terms=rules.cev_bio_terms.output,
+        check=rules.cev_bio_check.output,
+        flags=f"{CEV_A4}/noise/flags_r{CEV_EVAL['pool_r2']}.csv",
+        props=ancient(CEV_A4_CFG["gene_properties"]),
+        summaries=expand(rules.cev_export_run.output.summary, model=A4_METALV_MODELS),
+        script=CEV_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        npz=f"{CEV_A4}/bio/runs/run_lvs.npz",
+        baseline=f"{CEV_A4}/bio/runs/baseline.csv",
+    log:
+        f"{CEV_A4}/bio/runs/bio_runs.log",
+    params:
+        bio=json.dumps(CEV_BIO),
+    resources:
+        mem_mb=CEV_RES["bio"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio-runs --z-cache {input.z} --terms {input.terms} "
+        "--flags {input.flags} --gene-properties {input.props} --bio '{params.bio}' --top-n {A4_CRISPERCAS_CFG[top_n]} "
+        "--fdr {A4_CFG[ora][fdr][0]} --single-gene {CEV_EVAL[single_gene]} --summaries {input.summaries} "
+        "--summary-models {A4_METALV_MODELS} --out {output.npz} --baseline {output.baseline} > {log} 2>&1"
+
+
+rule cev_bio:
+    """ORA, yield, consensus vs members, member coherence and leakage of one set."""
+    input:
+        set=lambda wc: expand(rules.cev_hier_set.output, set=wc.set),
+        z=rules.cev_zcache.output,
+        terms=rules.cev_bio_terms.output,
+        check=rules.cev_bio_check.output,
+        runs=rules.cev_bio_runs.output.npz,
+        flags=f"{CEV_A4}/noise/flags_r{CEV_EVAL['pool_r2']}.csv",
+        props=ancient(CEV_A4_CFG["gene_properties"]),
+        script=CEV_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        per_lv=f"{CEV_A4}/sets/{{set}}/eval/bio_per_lv.csv",
+        row=f"{CEV_A4}/sets/{{set}}/eval/bio.csv",
+    log:
+        f"{CEV_A4}/sets/{{set}}/eval/bio.log",
+    params:
+        set_dir=lambda wc, input: os.path.dirname(input.set[0]),
+        out=lambda wc, output: os.path.dirname(output.row),
+        bio=json.dumps(CEV_BIO),
+    wildcard_constraints:
+        set="|".join(CEV_SETS),
+    resources:
+        mem_mb=CEV_RES["bio"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio --set-dir {params.set_dir} "
+        "--z-cache {input.z} --terms {input.terms} --run-bio {input.runs} --flags {input.flags} "
+        "--gene-properties {input.props} --bio '{params.bio}' --top-n {A4_CRISPERCAS_CFG[top_n]} "
+        "--fdr {A4_CFG[ora][fdr][0]} --single-gene {CEV_EVAL[single_gene]} --out-dir {params.out} > {log} 2>&1"
+
+
+# ============================================================
+# Step 6: fgsea vs ORA (PLAN 2.3, GSEA half)
+# ============================================================
+
+CEV_GSEA = CEV_BIO["gsea"]
+CEV_GSEA_ENV = os.path.join(REPO_ROOT, "envs/fgsea.yaml")   # pinned newer fgsea, never clamp-analyses
+CEV_GSEA_SCRIPT = ancient("scripts/consensus_eval/gsea.py")
+CEV_FGSEA_SCRIPT = ancient("scripts/consensus_eval/fgsea.R")
+CEV_GSEA_IN = f"{CEV_A4}/bio/gsea/bench/in"
+CEV_GSEA_OUT = f"{CEV_A4}/bio/gsea/bench"
+CEV_FGSEA_FILES = ["bp_p.f64", "bp_le.i32", "bp_time.csv", "azimuth_p.f64", "azimuth_le.i32", "azimuth_time.csv", "meta.json"]
+
+
+def cev_fgsea_shell(env_note=""):
+    return ('export PATH="${{CONDA_PREFIX:?Use --use-conda}}/bin:$PATH"; '   # as phenoplier.smk: some shells prepend shims
+            "Rscript {input.script} --matrix {input.x} --genes {input.genes} --lvs {input.lvs} "
+            "--terms_bp {input.bp} --terms_azimuth {input.azimuth} --ranking {wildcards.ranking} "
+            "--seed {params.seed} --cores {threads} --groups {params.groups} --out_dir {params.out} > {log} 2>&1")
+
+
+rule cev_gsea_bench_input:
+    """Benchmark LVs: run-LV pairs, gene-shuffled nulls, planted terms, hub-removed single-gene LVs."""
+    input:
+        z=rules.cev_zcache.output,
+        flags=f"{CEV_A4}/noise/flags_r{CEV_EVAL['pool_r2']}.csv",
+        terms=rules.cev_bio_terms.output,
+        hits=f"{CEV_A4}/pool/r{CEV_EVAL['pool_r2']}/best_hits.npz",
+        null=f"{CEV_A4}/pool/r{CEV_EVAL['pool_r2']}/null.json",
+        script=CEV_GSEA_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        x=f"{CEV_GSEA_IN}/X.f32",
+        lvs=f"{CEV_GSEA_IN}/lvs.csv",
+        genes=f"{CEV_GSEA_IN}/genes.txt",
+        bp=f"{CEV_GSEA_IN}/terms_bp.tsv",
+        azimuth=f"{CEV_GSEA_IN}/terms_azimuth.tsv",
+    log:
+        f"{CEV_A4}/bio/gsea/bench/input.log",
+    params:
+        cfg=json.dumps(CEV_GSEA),
+        out=CEV_GSEA_IN,
+        repro=CEV_EVAL["reproducible"],
+    resources:
+        mem_mb=CEV_RES["bio"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "python {input.script} bench-input --z-cache {input.z} --flags {input.flags} --terms {input.terms} "
+        "--best-hits {input.hits} --null-json {input.null} --cfg '{params.cfg}' --single-gene {CEV_EVAL[single_gene]} "
+        "--reproducible-cos {params.repro[cos]} --out {params.out} > {log} 2>&1"
+
+
+rule cev_fgsea_new:
+    """fgsea (pinned >= 1.37.1) of the benchmark LVs; rep 1 = all LVs, later reps = the seed-noise LVs only."""
+    input:
+        x=rules.cev_gsea_bench_input.output.x,
+        lvs=rules.cev_gsea_bench_input.output.lvs,
+        genes=rules.cev_gsea_bench_input.output.genes,
+        bp=rules.cev_gsea_bench_input.output.bp,
+        azimuth=rules.cev_gsea_bench_input.output.azimuth,
+        script=CEV_FGSEA_SCRIPT,
+    output:
+        [f"{CEV_A4}/bio/gsea/bench/new/{{ranking}}/rep{{rep}}/{f}" for f in CEV_FGSEA_FILES],
+    log:
+        f"{CEV_A4}/bio/gsea/bench/new/{{ranking}}/rep{{rep}}/fgsea.log",
+    params:
+        out=lambda wc, output: os.path.dirname(output[0]),
+        seed=lambda wc: CEV_GSEA["run_seed"] * 10 + int(wc.rep),
+        groups=lambda wc: "all" if wc.rep == "1" else "seed",
+    wildcard_constraints:
+        ranking="|".join(CEV_GSEA["rankings"]),
+        rep=r"\d+",
+    threads: CEV_RES["gsea"]["threads"]
+    resources:
+        mem_mb=CEV_RES["gsea"]["mem_mb"],
+        runtime=CEV_RES["gsea"]["runtime"],
+    conda: CEV_GSEA_ENV
+    shell:
+        cev_fgsea_shell()
+
+
+rule cev_fgsea_locked:
+    """Version check: the same LVs (null and pairs only) with clamp-analyses' fgsea 1.32.2."""
+    input:
+        x=rules.cev_gsea_bench_input.output.x,
+        lvs=rules.cev_gsea_bench_input.output.lvs,
+        genes=rules.cev_gsea_bench_input.output.genes,
+        bp=rules.cev_gsea_bench_input.output.bp,
+        azimuth=rules.cev_gsea_bench_input.output.azimuth,
+        script=CEV_FGSEA_SCRIPT,
+    output:
+        [f"{CEV_A4}/bio/gsea/bench/locked/{{ranking}}/rep1/{f}" for f in CEV_FGSEA_FILES],
+    log:
+        f"{CEV_A4}/bio/gsea/bench/locked/{{ranking}}/rep1/fgsea.log",
+    params:
+        out=lambda wc, output: os.path.dirname(output[0]),
+        seed=CEV_GSEA["run_seed"] * 10 + 1,
+        groups="shuffled,pair",
+    wildcard_constraints:
+        ranking="|".join(CEV_GSEA["locked_rankings"]),
+    threads: CEV_RES["gsea"]["threads"]
+    resources:
+        mem_mb=CEV_RES["gsea"]["mem_mb"],
+        runtime=CEV_RES["gsea"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        cev_fgsea_shell()
+
+
+rule cev_gsea_bench:
+    """Calibration, replicability, planted truth, hub sensitivity, seed noise and cost: fgsea vs ORA."""
+    input:
+        dir=rules.cev_gsea_bench_input.output,
+        terms=rules.cev_bio_terms.output,
+        new=expand(f"{CEV_A4}/bio/gsea/bench/new/{{ranking}}/rep1/{{f}}", ranking=CEV_GSEA["rankings"], f=CEV_FGSEA_FILES),
+        locked=expand(f"{CEV_A4}/bio/gsea/bench/locked/{{ranking}}/rep1/{{f}}", ranking=CEV_GSEA["locked_rankings"], f=CEV_FGSEA_FILES),
+        reps=expand(f"{CEV_A4}/bio/gsea/bench/new/{{ranking}}/rep{{rep}}/meta.json", ranking=CEV_GSEA["rankings"], rep=CEV_GSEA["seed_reps"]),
+        script=CEV_GSEA_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        [f"{CEV_A4}/bio/gsea/bench/{f}.csv" for f in ("calibration", "replicability", "planted", "hub", "seed_noise", "cost")],
+    log:
+        f"{CEV_A4}/bio/gsea/bench/bench.log",
+    params:
+        out=CEV_GSEA_OUT,
+        inp=CEV_GSEA_IN,
+        fgsea=" ".join([f"{v}_{r}={CEV_A4}/bio/gsea/bench/{v}/{r}/rep1" for v, rs in (("new", CEV_GSEA["rankings"]), ("locked", CEV_GSEA["locked_rankings"])) for r in rs]),
+        reps=" ".join([f"new_{r}_rep{k}={CEV_A4}/bio/gsea/bench/new/{r}/rep{k}" for r in CEV_GSEA["rankings"] for k in CEV_GSEA["seed_reps"]]),
+        cfg=json.dumps(CEV_GSEA),
+        ora=" ".join(str(n) for n in CEV_GSEA["ora_top"]),
+    resources:
+        mem_mb=CEV_RES["gsea"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "OPENBLAS_NUM_THREADS=1 python {input.script} bench --input-dir {params.inp} --terms {input.terms} "
+        "--fgsea {params.fgsea} --reps {params.reps} --cfg '{params.cfg}' --fdr {A4_CFG[ora][fdr][0]} "
+        "--min-count {CEV_BIO[min_count]} --ora-top {params.ora} --out-dir {params.out} > {log} 2>&1"
+
+
+rule cev_gsea_shortlist_input:
+    """Distinct consensus LVs of the shortlist sets (eval.bio.gsea.shortlist)."""
+    input:
+        sets=expand(f"{CEV_A4}/sets/{{set}}/full/Z.npy", set=CEV_GSEA["shortlist"]),
+        z=rules.cev_zcache.output,
+        terms=rules.cev_bio_terms.output,
+        script=CEV_GSEA_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        x=f"{CEV_A4}/bio/gsea/shortlist/in/X.f32",
+        lvs=f"{CEV_A4}/bio/gsea/shortlist/in/lvs.csv",
+        genes=f"{CEV_A4}/bio/gsea/shortlist/in/genes.txt",
+        bp=f"{CEV_A4}/bio/gsea/shortlist/in/terms_bp.tsv",
+        azimuth=f"{CEV_A4}/bio/gsea/shortlist/in/terms_azimuth.tsv",
+    log:
+        f"{CEV_A4}/bio/gsea/shortlist/input.log",
+    params:
+        out=f"{CEV_A4}/bio/gsea/shortlist/in",
+        root=f"{CEV_A4}/sets",
+    resources:
+        mem_mb=CEV_RES["bio"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "python {input.script} shortlist-input --sets-root {params.root} --sets {CEV_GSEA[shortlist]} --z-cache {input.z} "
+        "--terms {input.terms} --out {params.out} > {log} 2>&1"
+
+
+rule cev_fgsea_shortlist:
+    """fgsea of the shortlist LVs, one job per ranking that passed the benchmark (eval.bio.gsea.shortlist_rankings)."""
+    input:
+        x=rules.cev_gsea_shortlist_input.output.x,
+        lvs=rules.cev_gsea_shortlist_input.output.lvs,
+        genes=rules.cev_gsea_shortlist_input.output.genes,
+        bp=rules.cev_gsea_shortlist_input.output.bp,
+        azimuth=rules.cev_gsea_shortlist_input.output.azimuth,
+        script=CEV_FGSEA_SCRIPT,
+    output:
+        [f"{CEV_A4}/bio/gsea/shortlist/new/{{ranking}}/{f}" for f in CEV_FGSEA_FILES],
+    log:
+        f"{CEV_A4}/bio/gsea/shortlist/new/{{ranking}}/fgsea.log",
+    params:
+        out=lambda wc, output: os.path.dirname(output[0]),
+        seed=CEV_GSEA["run_seed"] * 10 + 9,
+        groups="all",
+    wildcard_constraints:
+        ranking="|".join(CEV_GSEA["rankings"]),
+    threads: CEV_RES["gsea"]["threads"]
+    resources:
+        mem_mb=CEV_RES["gsea"]["mem_mb"],
+        runtime=CEV_RES["gsea"]["runtime"],
+    conda: CEV_GSEA_ENV
+    shell:
+        cev_fgsea_shell()
+
+
+rule cev_gsea_shortlist:
+    """biology_gsea.csv: annotated / strong / yield of each shortlist set, fgsea and ORA."""
+    input:
+        dir=rules.cev_gsea_shortlist_input.output,
+        new=expand(f"{CEV_A4}/bio/gsea/shortlist/new/{{ranking}}/{{f}}", ranking=CEV_GSEA["shortlist_rankings"], f=CEV_FGSEA_FILES),
+        terms=rules.cev_bio_terms.output,
+        script=CEV_GSEA_SCRIPT,
+        lib=CEV_LIB,
+    output:
+        f"{CEV_A4}/report/biology_gsea.csv",
+    log:
+        f"{CEV_A4}/bio/gsea/shortlist/shortlist.log",
+    params:
+        inp=f"{CEV_A4}/bio/gsea/shortlist/in",
+        root=f"{CEV_A4}/sets",
+        fgsea=" ".join(f"new_{r}={CEV_A4}/bio/gsea/shortlist/new/{r}" for r in CEV_GSEA["shortlist_rankings"]),
+        ora=" ".join(str(n) for n in CEV_GSEA["ora_top"]),
+    resources:
+        mem_mb=CEV_RES["gsea"]["mem_mb"],
+        runtime=CEV_RES["bio"]["runtime"],
+    conda: "clamp-analyses"
+    shell:
+        "OPENBLAS_NUM_THREADS=1 python {input.script} shortlist --input-dir {params.inp} --sets-root {params.root} "
+        "--sets {CEV_GSEA[shortlist]} --terms {input.terms} --fgsea {params.fgsea} --fdr {A4_CFG[ora][fdr][0]} "
+        "--min-count {CEV_BIO[min_count]} --ora-top {params.ora} --single-gene {CEV_EVAL[single_gene]} "
+        "--strong-p {CEV_BIO[strong_p]} --out {output} > {log} 2>&1"
+
+
 rule cev_aggregate:
     input:
         metrics=expand(rules.cev_evaluate.output.metrics, set=CEV_SETS),
         robust=expand(rules.cev_compare.output.robust, set=CEV_GRID_SETS),
+        bio=expand(rules.cev_bio.output.row, set=CEV_SETS),
+        baseline=rules.cev_bio_runs.output.baseline,
         script=CEV_SCRIPT,
     output:
         all=f"{CEV_A4}/report/metrics_all.csv",
         headline=f"{CEV_A4}/report/headline.csv",
         robust=f"{CEV_A4}/report/robustness.csv",
+        bio=f"{CEV_A4}/report/biology.csv",
     params:
         set_params=" ".join(CEV_SET_PARAMS),
         headline=" ".join(CEV_EVAL["headline"]),
@@ -527,7 +884,8 @@ rule cev_aggregate:
     shell:
         "python {input.script} aggregate --metrics {input.metrics} --params {params.set_params} "
         "--headline {params.headline} --robust {input.robust} "
-        "--out {output.all} --headline-out {output.headline} --robust-out {output.robust}"
+        "--bio {input.bio} --bio-baseline {input.baseline} "
+        "--out {output.all} --headline-out {output.headline} --robust-out {output.robust} --bio-out {output.bio}"
 
 
 rule cev_report_00:
@@ -564,4 +922,7 @@ rule consensus_eval_archs4:
         rules.cev_report_00.output,   # temporary, removed in PLAN 4.3
         expand(rules.cev_set_check.output, set=CEV_CHECK_REF),
         rules.cev_subsets.output,
+        rules.cev_bio_check.output,
+        rules.cev_gsea_bench.output,
+        rules.cev_gsea_shortlist.output,
         rules.cev_aggregate.output,

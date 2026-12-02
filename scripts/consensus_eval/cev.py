@@ -1,10 +1,11 @@
-"""Consensus-LV library: pool loading, hierarchical sets and computational metrics (see PLAN.md).
+"""Consensus-LV library: pool loading, hierarchical sets, computational and biological metrics (see PLAN.md).
 
 numpy/scipy/pandas only (no cupy/cuml), so it imports in every env. The builder copies
 cluster_metalv.py (which must not be edited) and is checked against it in tests/test_cev.py
 and, on real data, by the cev_set_check rule.
 """
 import math
+import re
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -12,6 +13,8 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.cluster.hierarchy import fcluster, linkage
+from scipy.stats import hypergeom
+from scipy.stats import t as student_t
 
 BLOCK = 1024  # rows per similarity block
 
@@ -468,3 +471,182 @@ def label_perm_null(labels, models, n_perm, seed):
         null = cluster_stats(labels, rng.permutation(models)).n_models.to_numpy()
         rows += [{"m": m, "observed": int((obs >= m).sum()), "perm": p, "null": int((null >= m).sum())} for m in ms]
     return pd.DataFrame(rows)
+
+
+# ------------------------------------------------------------
+# Biology: gene-set over-representation, member coherence and gene-level leakage (PLAN 2.3)
+# ------------------------------------------------------------
+
+def read_gmt(path, exclude_regex=None):
+    """{term: set of genes}, as run_ora.R's read_gmt: lines with < 3 fields dropped, repeated terms
+    merged, terms matching exclude_regex dropped."""
+    terms = {}
+    with open(path) as f:
+        for line in f:
+            rec = line.rstrip("\r\n").split("\t")
+            if len(rec) < 3 or (exclude_regex and re.search(exclude_regex, rec[0])):
+                continue
+            terms.setdefault(rec[0], set()).update(g for g in rec[2:] if g)
+    return terms
+
+
+def read_cellmarker(path, sheet, term_column, gene_column):
+    """{term: set of genes} from the CellMarker workbook; only empty cells are missing and only
+    ASCII whitespace is trimmed, as readxl (the workbook has terms ending in a non-breaking space, which
+    run_ora.R keeps as separate terms)."""
+    d = pd.read_excel(path, sheet_name=sheet, usecols=[term_column, gene_column], dtype=str,
+                      keep_default_na=False, na_values=[""])
+    d = d.apply(lambda c: c.str.strip(" \t\r\n")).dropna()
+    return {t: set(g) for t, g in d.groupby(term_column)[gene_column]}
+
+
+def term_matrix(terms, genes, min_size, max_size):
+    """(term names, terms x genes CSR of ones): terms with min_size..max_size genes in the universe."""
+    pos = {g: i for i, g in enumerate(genes)}
+    names, rows, cols = [], [], []
+    for t, gs in terms.items():
+        ix = [pos[g] for g in gs if g in pos]
+        if min_size <= len(ix) <= max_size:
+            rows += [len(names)] * len(ix)
+            cols += ix
+            names.append(t)
+    data = np.ones(len(rows), dtype=np.float32)
+    return np.asarray(names, dtype=object), sparse.csr_matrix((data, (rows, cols)), shape=(len(names), len(genes)))
+
+
+def bh(p, axis_sorted=False):
+    """Benjamini-Hochberg over a 1-D array without NaNs."""
+    o = np.arange(len(p)) if axis_sorted else np.argsort(p, kind="stable")
+    v = p[o] * len(p) / np.arange(1, len(p) + 1)
+    out = np.empty(len(p))
+    out[o] = np.minimum(np.minimum.accumulate(v[::-1])[::-1], 1)
+    return out
+
+
+def ora(B, T):
+    """Over-representation of each boolean row of B (LVs x genes) in each term of T (terms x genes).
+
+    Same test as clusterProfiler::enricher in run_ora.R: the universe is the genes of T's terms, the
+    query is the LV's genes inside it, and BH runs within an LV over the terms it overlaps. Long table
+    sorted by (lv, p): lv, term, count, p, p_adjust. Terms without overlap have no row."""
+    annotated = np.asarray(T.sum(0)).ravel() > 0
+    N = int(annotated.sum())
+    size = np.asarray(T.sum(1)).ravel().astype(np.int64)
+    TT = T.T.tocsr()
+    out = []
+    for s in range(0, len(B), BLOCK):
+        b = B[s:s + BLOCK]
+        q = (b & annotated).sum(1).astype(np.int64)
+        K = (sparse.csr_matrix(b, dtype=np.float32) @ TT).tocoo()
+        r, c, k = K.row, K.col, np.rint(K.data).astype(np.int64)
+        # few distinct (overlap, term size, query size) triples, so test each once
+        u, inv = np.unique(k * 10 ** 10 + size[c] * 10 ** 5 + q[r], return_inverse=True)
+        p = hypergeom.sf(u // 10 ** 10 - 1, N, (u // 10 ** 5) % 10 ** 5, u % 10 ** 5)[inv]
+        o = np.lexsort((p, r))
+        r, c, k, p = r[o], c[o], k[o], p[o]
+        start = np.flatnonzero(np.r_[True, r[1:] != r[:-1]]) if len(r) else np.empty(0, int)
+        adj = np.empty(len(r))
+        for i, j in zip(start, np.r_[start[1:], len(r)]):
+            adj[i:j] = bh(p[i:j], axis_sorted=True)
+        out.append(pd.DataFrame({"lv": r + s, "term": c, "count": k, "p": p, "p_adjust": adj}))
+    return pd.concat(out, ignore_index=True)
+
+
+def ora_hits(o, fdr, min_count):
+    """The rows that count as a hit: p_adjust < fdr and an overlap of >= min_count genes (a term of 5-10
+    genes is 'significant' at overlap 1 for 20% of gene-shuffled LVs)."""
+    return o[(o.p_adjust < fdr) & (o["count"] >= min_count)]
+
+
+def hits_per_lv(hits, n_lvs):
+    """Per LV: n_terms, best_nlp (-log10 p of the best hit, 0 if none), best_term (-1 if none) and mutual
+    (the LV is also the best LV of its best term)."""
+    per = pd.DataFrame({"n_terms": np.bincount(hits.lv, minlength=n_lvs), "best_nlp": 0.0,
+                        "best_term": -1, "mutual": False})
+    if len(hits):
+        best = hits.loc[hits.groupby("lv").p.idxmin(), ["lv", "term", "p"]]
+        owner = hits.loc[hits.groupby("term").p.idxmin()].set_index("term").lv
+        per.loc[best.lv, "best_nlp"] = -np.log10(np.maximum(best.p.to_numpy(), 1e-300))
+        per.loc[best.lv, "best_term"] = best.term.to_numpy()
+        per.loc[best.lv, "mutual"] = owner.loc[best.term].to_numpy() == best.lv.to_numpy()
+    return per
+
+
+def ora_summary(per, hits, masks, n_terms, strong_p, null_per, prefix):
+    """One database's columns of the biology row. masks: STRATA -> mask over the LVs. null_per:
+    hits_per_lv of the same LVs with genes shuffled."""
+    row, n, strong = {}, len(per), per.best_nlp > -np.log10(strong_p)
+    for s, m in masks.items():
+        ok = m.any()
+        row[f"{prefix}_annotated_{s}"] = (per.n_terms[m] > 0).mean() if ok else np.nan
+        row[f"{prefix}_null_annotated_{s}"] = (null_per.n_terms[m] > 0).mean() if ok else np.nan
+        row[f"{prefix}_best_{s}"] = per.best_nlp[m].median() if ok else np.nan
+        row[f"{prefix}_strong_{s}"] = strong[m].mean() if ok else np.nan
+        row[f"yield_{prefix}_strong_{s}"] = int(strong[m].sum())
+        row[f"yieldfrac_{prefix}_strong_{s}"] = strong[m].sum() / n
+    ann = per.n_terms > 0
+    row[f"{prefix}_terms_per_lv"] = per.n_terms[ann].median() if ann.any() else 0
+    row[f"{prefix}_distinct_best"] = per.best_term[ann].nunique() / n
+    row[f"{prefix}_mutual_best"] = per.mutual.mean()
+    row[f"{prefix}_recovered"] = hits.term.nunique() / n_terms
+    return row
+
+
+def term_jaccard(H, rows, codes, k):
+    """Member coherence of k clusters. H: LVs x terms sparse 0/1; rows index H, codes are 0..k-1 cluster
+    codes of rows. Per cluster: annotated (share of members with any term), jaccard (mean pairwise
+    Jaccard over annotated members, NaN with < 2) and shared (share of members holding the most
+    common term)."""
+    out = []
+    for c in range(k):
+        M = H[rows[codes == c]]
+        size = np.asarray(M.sum(1)).ravel()
+        ann = size > 0
+        jac = np.nan
+        if ann.sum() > 1:
+            A = M[np.flatnonzero(ann)]
+            inter = (A @ A.T).toarray()
+            union = size[ann][:, None] + size[ann][None, :] - inter
+            jac = offdiag(inter / union).mean()
+        out.append({"annotated": ann.mean(), "jaccard": jac,
+                    "shared": np.asarray(M.sum(0)).max() / M.shape[0] if M.shape[1] else 0.0})
+    return pd.DataFrame(out)
+
+
+GENE_TESTS = ["length_all", "gc_all", "length_nonzero", "gc_nonzero"]
+
+
+def pearson_rows(M, y, nonzero, min_n=10):
+    """Pearson r and p of each row of M with gene property y (NaN = unknown gene), over all genes or
+    over the row's positive entries only (run_analysis.R, stage gene_level)."""
+    ok = np.isfinite(y)
+    A, y = M[:, ok].astype(np.float64), y[ok]
+    W = (A > 0).astype(np.float64) if nonzero else np.ones_like(A)
+    n, A = W.sum(1), A * W
+    sx, sxx, sxy, sy, syy = A.sum(1), (A * A).sum(1), A @ y, W @ y, W @ (y * y)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        r = (sxy - sx * sy / n) / np.sqrt((sxx - sx ** 2 / n) * (syy - sy ** 2 / n))
+        r = np.where(n >= min_n, r, np.nan)
+        p = 2 * student_t.sf(np.abs(r) * np.sqrt((n - 2) / (1 - r ** 2)), n - 2)
+    return r, p
+
+
+def gene_property_tests(M, length, gc):
+    """(r, p), each rows x GENE_TESTS, of raw loadings M with log10 cDNA length and GC%."""
+    res = [pearson_rows(M, y, nz) for nz in (False, True) for y in (length, gc)]
+    return np.column_stack([r for r, _ in res]), np.column_stack([p for _, p in res])
+
+
+def gene_flag(r, p, cor=0.2, fdr=0.2, robust_z=4):
+    """The legacy gene_flag (TH in run_analysis.R): |r|, BH across LVs and robust z within this LV set."""
+    flag = np.zeros(len(r), dtype=bool)
+    for j in range(r.shape[1]):
+        rj, pj = r[:, j], p[:, j]
+        ok = np.isfinite(pj)
+        q = np.full(len(rj), np.nan)
+        q[ok] = bh(pj[ok])
+        med = np.nanmedian(rj)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            z = (rj - med) / (1.4826 * np.nanmedian(np.abs(rj - med)))
+            flag |= (np.abs(rj) >= cor) & (q < fdr) & (np.abs(z) >= robust_z)
+    return flag

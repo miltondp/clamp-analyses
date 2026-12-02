@@ -1,11 +1,14 @@
 import importlib.util
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from scipy import sparse
 from scipy.spatial.distance import pdist
+from scipy.stats import false_discovery_control, hypergeom, pearsonr
 
 HERE = Path(__file__).resolve().parent
 
@@ -294,6 +297,139 @@ class RobustnessTest(unittest.TestCase):
         self.assertEqual(obs.tolist(), [9, 6, 6])
         self.assertTrue((tab[tab.m == 1].null == 9).all())          # every cluster spans >= 1 run
         self.assertEqual(len(tab), 5 * 3)
+
+
+class BiologyTest(unittest.TestCase):
+    def test_gmt_parsing(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x.gmt"
+            p.write_text("A\tdesc\tg1\tg2\tg2\nshort\tdesc\nREACTOME_B\t\tg1\nA\tdesc\tg3\t\nC\t\tg9\tg4\r\n")
+            terms = cev.read_gmt(p, "^REACTOME_")
+        self.assertEqual(terms, {"A": {"g1", "g2", "g3"}, "C": {"g9", "g4"}})
+        names, T = cev.term_matrix(terms, [f"g{i}" for i in range(1, 6)], min_size=2, max_size=3)
+        self.assertEqual(list(names), ["A"])            # C has one gene (g4) in the universe
+        np.testing.assert_array_equal(T.toarray(), [[1, 1, 1, 0, 0]])
+
+    def test_cellmarker_trims_ascii_whitespace_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x.xlsx"
+            pd.DataFrame({"cell_name": ["T cell", "T cell ", "T cell\xa0", "NA", None], "Symbol": ["g1", " g2", "g3", "NA", "g4"]}
+                         ).to_excel(p, sheet_name="human", index=False)
+            terms = cev.read_cellmarker(p, "human", "cell_name", "Symbol")
+        self.assertEqual(terms, {"T cell": {"g1", "g2"}, "T cell\xa0": {"g3"}, "NA": {"NA"}})
+
+    def test_ora_matches_hypergeom(self):
+        rng = np.random.default_rng(0)
+        T = rng.random((30, 200)) < 0.06
+        T[:, 180:] = False                              # 20 unannotated genes, outside the ORA universe
+        B = rng.random((5, 200)) < 0.2
+        B[0] = False                                    # empty LV
+        B[1] = False
+        B[1, 185:190] = True                            # only unannotated genes
+        o = cev.ora(B, sparse.csr_matrix(T.astype(np.float32)))
+        self.assertEqual(set(o.lv), {2, 3, 4})
+        ann = T.any(0)
+        for lv in (2, 3, 4):
+            d = o[o.lv == lv].set_index("term")
+            k = (T & B[lv]).sum(1)
+            self.assertEqual(set(d.index), set(np.flatnonzero(k)))   # only overlapping terms are tested
+            p = hypergeom.sf(k - 1, ann.sum(), T.sum(1), (B[lv] & ann).sum())
+            np.testing.assert_array_equal(d["count"], k[d.index])
+            np.testing.assert_allclose(d.p, p[d.index], rtol=1e-12)
+            np.testing.assert_allclose(d.p_adjust, false_discovery_control(d.p.to_numpy()), rtol=1e-12)
+
+    def test_planted_term_and_hit_rules(self):
+        rng = np.random.default_rng(1)
+        T = np.zeros((20, 1000), np.float32)
+        for t in range(20):
+            T[t, rng.choice(1000, 30, replace=False)] = 1
+        Z = rng.random((2, 1000)) * 0.1
+        Z[0, np.flatnonzero(T[7])[:20]] += 5            # term 7 planted in LV 0
+        o = cev.ora(cev.top_genes(Z, 25), sparse.csr_matrix(T))
+        hits = cev.ora_hits(o, 0.05, 3)
+        per = cev.hits_per_lv(hits, 2)
+        self.assertEqual(per.best_term[0], 7)
+        self.assertTrue(per.mutual[0])
+        self.assertGreater(per.best_nlp[0], 10)
+        self.assertTrue((hits["count"] >= 3).all())
+        self.assertEqual(len(cev.ora_hits(o, 0.05, 21)), 0)   # overlap floor above the planted 20
+        empty = cev.hits_per_lv(o[o.p_adjust < -1], 2)
+        self.assertEqual(empty.n_terms.tolist(), [0, 0])
+        self.assertEqual(empty.best_term.tolist(), [-1, -1])
+
+    def test_term_jaccard(self):
+        H = sparse.csr_matrix(np.array([[1, 1, 0], [1, 0, 0], [0, 0, 0], [0, 0, 1]], dtype=np.float32))
+        d = cev.term_jaccard(H, np.array([0, 1, 2, 3]), np.array([0, 0, 0, 1]), 2)
+        self.assertAlmostEqual(d.jaccard[0], 0.5)       # LVs 0 and 1; the unannotated LV 2 is left out
+        self.assertAlmostEqual(d.annotated[0], 2 / 3)
+        self.assertAlmostEqual(d["shared"][0], 2 / 3)
+        self.assertTrue(np.isnan(d.jaccard[1]))         # one annotated member: no pair
+
+    def test_gene_property_tests(self):
+        rng = np.random.default_rng(2)
+        M = rng.gamma(1, 1, (6, 400)) * (rng.random((6, 400)) < 0.3)
+        y, g = rng.normal(size=400), rng.normal(size=400)
+        y[:5] = np.nan
+        M[5] = 0
+        M[5, 10:15] = 1                                 # 5 positive genes: below min_n for the nonzero tests
+        r, p = cev.gene_property_tests(M, y, g)
+        for j, (prop, nz) in enumerate([(y, False), (g, False), (y, True), (g, True)]):
+            for i in range(5):
+                m = np.isfinite(prop) & ((M[i] > 0) | (not nz))
+                er, ep = pearsonr(M[i, m], prop[m])
+                self.assertAlmostEqual(r[i, j], er, places=10)
+                self.assertAlmostEqual(p[i, j], ep, places=10)
+        self.assertTrue(np.isnan(r[5, 2:]).all())
+        r = rng.normal(0, 0.01, (50, 4))
+        r[0, 1], r[1, 1] = 0.9, 0.15                    # only LV 0 clears |r| >= 0.2
+        flag = cev.gene_flag(r, np.full((50, 4), 1e-9))
+        self.assertEqual(np.flatnonzero(flag).tolist(), [0])
+
+
+class GseaTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, str(HERE.parent))
+        cls.gsea = load("gsea", HERE.parent / "gsea.py")
+
+    def test_strong_at_the_p_value_floor(self):
+        # fgsea never returns p < eps (= strong_p): a floored hit is strong, and best is capped for every method
+        p = np.array([[1e-10, .5], [1e-30, .5], [1e-9, .5], [1e-30, .5]])
+        hit = np.array([[1, 0], [1, 0], [1, 0], [0, 0]], dtype=bool)
+        strong, best = self.gsea.strong_and_best(self.gsea.Method(p, hit), 1e-10)
+        self.assertEqual(strong.tolist(), [True, True, False, False])
+        np.testing.assert_allclose(best, [10, 10, 9, 0])
+
+    def test_terms_round_trip(self):
+        T = sparse.csr_matrix(np.array([[1, 1, 0, 1], [0, 0, 1, 1]], dtype=np.float32))
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, "in").mkdir()
+            self.gsea.save_matrix(Path(d, "in"), np.arange(8, dtype=np.float32).reshape(2, 4),
+                                  pd.DataFrame({"group": ["x", "y"], "lv": ["a", "b"]}), list("wxyz"),
+                                  {"bp": (["T1", "T2"], T), "azimuth": (["T1", "T2"], T)})
+            got = [l.rstrip("\n").split("\t") for l in open(Path(d, "in", "terms_bp.tsv"))]
+            self.assertEqual(got, [["T1", "w", "x", "z"], ["T2", "y", "z"]])
+            X = np.fromfile(Path(d, "in", "X.f32"), dtype="<f4").reshape(2, 4)
+            np.testing.assert_array_equal(X, [[0, 1, 2, 3], [4, 5, 6, 7]])
+
+    def test_method_from_gsea_bh_and_leading_edge_floor(self):
+        p = np.array([[1e-6, 0.5, np.nan, 1e-5], [0.9, 0.8, 0.7, 0.6]])
+        le = np.array([[5, 9, 0, 2], [5, 5, 5, 5]])
+        m = self.gsea.Method.from_gsea(p, le, 0.05, 3)
+        self.assertEqual(m.hit.tolist(), [[True, False, False, False], [False] * 4])   # term 3: p ok, leading edge 2
+        self.assertEqual(m.p[0, 2], 1.0)                                               # NaN p = not tested
+
+    def test_jaccard_and_spearman_rows(self):
+        A = np.array([[True, True, False], [False, False, False]])
+        B = np.array([[True, False, False], [False, False, False]])
+        j = self.gsea.jaccard_pairs(A, B)
+        self.assertAlmostEqual(j[0], 0.5)
+        self.assertTrue(np.isnan(j[1]))
+        x = np.random.default_rng(0).random((3, 50))
+        y = x + np.random.default_rng(1).random((3, 50))
+        from scipy.stats import spearmanr
+        for i in range(3):
+            self.assertAlmostEqual(self.gsea.spearman_rows(x, y)[i], spearmanr(x[i], y[i])[0], places=10)
 
 
 if __name__ == "__main__":
