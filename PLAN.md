@@ -247,8 +247,8 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
 - 2026-12-02: Step 3.2 done (scratch `fit_clampbase.R` + `score_32.py`; Z, `scores_32.csv` and log in `data/module_eval/scratch_clamp/`). synth E. coli, seed 0, CLAMPbase on per-gene z-scored E, K = 22 (GD x2), 68 (elbow x2), 100; best over each adapter's grid. Checks: adapter == `_ica_zscore` (13.755); known modules as modules 16.0 / F-aucodds 0.88; gene-shuffled nulls <= 0.79 / 0.06.
   - F1rprr / F-aucodds: ICA native (both tails) 13.8 / 0.74; ICA sign-oriented positive z 12.3 / 0.73; CLAMPbase K100 positive z 11.8 / 0.76, K68 11.1 / 0.76, K22 6.5 / 0.49 (agglom 12.0). Top-n%: 1% best for every model (CLAMPbase K100 8.6, ICA 8.0), falling with n to 4.6 / 3.6 at 5%; the variable-size z rule beats any fixed n.
   - **Both metrics reward duplication:** +100 copies of the best module raise CLAMPbase K100 top-1% from 8.57 to 9.63 (F1rprr) and 0.731 to 0.776 (F-aucodds). This matters for 3.5 (consensus removes duplicates).
-  - Metrics disagree on order (F1rprr: ICA > CLAMPbase; F-aucodds: CLAMPbase >= ICA, but its gaps are 0.03 against null 0.03); flagged for 3.3. CLAMPbase passes the null by far: go to 3.3.
-- 2026-12-02: Step 3.3 decided (user, as recommended): build; synthetic datasets first, one oriented positive z-cutoff adapter for all methods, F1rprr primary, the paper's training/test protocol over K x cutoff, duplication correction fixed in the 3.5 plan. Next: 3.4 (present a plan first).
+  - Metrics disagree on order (F1rprr: ICA > CLAMPbase; F-aucodds: CLAMPbase >= ICA, but it spans only 0.73–0.77 across all models with K >= 68); flagged for 3.3. CLAMPbase passes the null by far: go to 3.3.
+- 2026-12-02: Step 3.3 decided (user, as recommended): build, with the settings listed under 3.3 in Status. Next: 3.4 (present a plan first).
 
 ---
 
