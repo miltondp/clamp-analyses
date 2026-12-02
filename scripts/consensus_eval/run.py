@@ -190,6 +190,14 @@ def read_set(set_dir):
             json.loads((sd / "meta.json").read_text()))
 
 
+def member_rows(row_of, members, lvs):
+    """(rows, codes) of a set's members: row_of maps cev.lv_keys to rows, codes index lvs (0..n-1)."""
+    rows = np.array([row_of[k] for k in cev.lv_keys(members.model, members.LV)])
+    codes = pd.Categorical(members.metaLV, categories=lvs.metaLV).codes
+    assert (codes >= 0).all()
+    return rows, codes
+
+
 def load_linkage(path, pool):
     d = np.load(path, allow_pickle=True)
     assert (d["models"] == pool.models).all() and (d["lvs"] == pool.lvs).all(), "linkage keys differ from the pool"
@@ -331,10 +339,8 @@ def evaluate_main(args):
     assert Z.shape == (len(cache.genes), len(lvs)), (Z.shape, len(cache.genes), len(lvs))
 
     row_of = {k: i for i, k in enumerate(cache.keys)}
-    member_rows = np.array([row_of[k] for k in cev.lv_keys(members.model, members.LV)])
-    codes = pd.Categorical(members.metaLV, categories=lvs.metaLV).codes
-    assert (codes >= 0).all()
-    per = cev.cluster_metrics(cache, member_rows, codes, Z, a.top_n)
+    rows, codes = member_rows(row_of, members, lvs)
+    per = cev.cluster_metrics(cache, rows, codes, Z, a.top_n)
     assert (per.n_lvs.to_numpy() == lvs.n_lvs.to_numpy()).all() and (per.n_models.to_numpy() == lvs.n_models.to_numpy()).all()
     per.insert(0, "metaLV", lvs.metaLV)
 
@@ -458,7 +464,7 @@ def bio_terms_main(args):
                                                  "[exclude_regex], [sheet, term_column, gene_column]")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(args)
-    genes = cev.load_cache(a.z_cache)[3]
+    genes = cev.cache_genes(a.z_cache)
     out = {"genes": np.asarray(genes, dtype=object)}
     dbs = json.loads(a.dbs)
     for d in dbs:
@@ -473,15 +479,15 @@ def bio_terms_main(args):
 
 
 def load_terms(path):
-    """{db: (names, terms x genes CSR)}"""
+    """(genes, {db: (names, terms x genes CSR)}); genes is the cache gene order."""
     d = np.load(path, allow_pickle=True)
-    n_genes = len(d["genes"])
+    genes = pd.Index(d["genes"])
     res = {}
     for db in d["dbs"]:
         ip, ix = d[f"{db}_indptr"], d[f"{db}_indices"]
         res[db] = (d[f"{db}_names"],
-                   cev.sparse.csr_matrix((np.ones(len(ix), np.float32), ix, ip), shape=(len(ip) - 1, n_genes)))
-    return res
+                   cev.sparse.csr_matrix((np.ones(len(ix), np.float32), ix, ip), shape=(len(ip) - 1, len(genes))))
+    return genes, res
 
 
 def gene_properties(path, genes):
@@ -506,7 +512,7 @@ def bio_check_main(args):
     ap.add_argument("--out", required=True)
     a = ap.parse_args(args)
     assert len(a.set_dirs) == len(a.ora_dirs)
-    terms, lines, problems = load_terms(a.terms), [], []
+    (_, terms), lines, problems = load_terms(a.terms), [], []
     for sd, od in zip(a.set_dirs, a.ora_dirs):
         Z, lvs, _, _ = read_set(sd)
         B = cev.top_genes(Z.T, a.top_n)
@@ -549,8 +555,7 @@ def bio_check_main(args):
 
 
 def add_bio_args(ap):
-    ap.add_argument("--z-cache", required=True)
-    ap.add_argument("--terms", required=True)
+    ap.add_argument("--terms", required=True, help="bio-terms npz (also gives the cache gene order)")
     ap.add_argument("--flags", required=True, help="noise flags (for the pool filter and technical_joint)")
     ap.add_argument("--gene-properties", required=True)
     ap.add_argument("--bio", required=True, help="JSON eval.bio config")
@@ -559,74 +564,74 @@ def add_bio_args(ap):
     ap.add_argument("--single-gene", type=float, required=True)
 
 
-def score_lvs(M, terms, bio, a, length, gc):
+def score_lvs(M, terms, bio, a, length, gc, hits=None):
     """ORA (top-n, plus top_n_alt for the held-out databases) and leakage of the rows of M (LVs x genes).
-    Returns the metrics row, the per-LV table and {db: hits} at top-n."""
+    hits: optional {db: top-n ORA hits of M's rows} already computed (ORA and BH are within an LV, so a
+    slice of a larger run's hits is exact). Returns the metrics row, the per-LV table and the strata."""
     rng = np.random.default_rng(bio["null_seed"])
     masks = cev.strata(M.T, a.single_gene)
     row = {f"n_{s}": int(m.sum()) for s, m in masks.items()}
     per_lv = pd.DataFrame({"top1_share": cev.top1_share(M)})
-    hits_by_db = {}
     for top_n, suffix, dbs in [(a.top_n, "", list(terms)), (bio["top_n_alt"], f"_t{bio['top_n_alt']}", bio["held_out"])]:
         B = cev.top_genes(M, top_n)
         Bn = rng.permuted(B, axis=1)     # genes shuffled within each LV
         for db in dbs:
             names, T = terms[db]
-            hits, null = (cev.ora_hits(cev.ora(x, T), a.fdr, bio["min_count"]) for x in (B, Bn))
-            per, null_per = cev.hits_per_lv(hits, len(M)), cev.hits_per_lv(null, len(M))
-            row.update(cev.ora_summary(per, hits, masks, len(names), bio["strong_p"], null_per, db + suffix))
+            obs = hits[db] if hits is not None and not suffix else cev.ora_hits(cev.ora(B, T), a.fdr, bio["min_count"])
+            null = cev.ora_hits(cev.ora(Bn, T), a.fdr, bio["min_count"])
+            per, null_per = cev.hits_per_lv(obs, len(M)), cev.hits_per_lv(null, len(M))
+            row.update(cev.ora_summary(per, obs, masks, len(names), bio["strong_p"], null_per, db + suffix))
             per_lv[f"{db}{suffix}_n_terms"], per_lv[f"{db}{suffix}_best_nlp"] = per.n_terms, per.best_nlp
             if not suffix:
                 per_lv[f"{db}_best_term"] = np.where(per.best_term >= 0, names[per.best_term], "")
-                hits_by_db[db] = hits
     r, p = cev.gene_property_tests(M, length, gc)
     with np.errstate(invalid="ignore"):
         per_lv["leak_max_abs_r"] = np.nanmax(np.where(np.isnan(r), -np.inf, np.abs(r)), axis=1)
-    leak = per_lv.leak_max_abs_r.to_numpy() >= bio["leak_r"]
+    leak = per_lv.leak_max_abs_r >= bio["leak_r"]
     for s, m in masks.items():
-        row[f"leak_r{bio['leak_r']:g}" + ("" if s == "all" else f"_{s}")] = leak[m].mean() if m.any() else np.nan
+        row[f"leak_r{bio['leak_r']:g}" + ("" if s == "all" else f"_{s}")] = leak[m].mean()
     row["leak_legacy_rule"] = cev.gene_flag(r, p).mean()
-    return row, per_lv, hits_by_db
+    return row, per_lv, masks
 
 
 def bio_runs_main(args):
     """ORA and leakage of every run LV, the runs' summary.csv pathways, and one baseline row per run."""
     ap = argparse.ArgumentParser(prog="run.py bio-runs")
+    ap.add_argument("--z-cache", required=True)
     add_bio_args(ap)
     ap.add_argument("--summaries", nargs="+", required=True, help="runs' summary.csv")
     ap.add_argument("--summary-models", nargs="+", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--baseline", required=True)
     a = ap.parse_args(args)
-    bio, terms = json.loads(a.bio), load_terms(a.terms)
+    bio, (_, terms) = json.loads(a.bio), load_terms(a.terms)
     pool = cev.load_pool(a.z_cache)
     length, gc = gene_properties(a.gene_properties, pool.genes)
-    noisy = cev.noisy_keys(a.flags)
-    clean = np.array([k not in noisy for k in zip(pool.models, pool.lvs)])
+    clean = cev.clean_mask(a.flags, pool.models, pool.lvs)
     # per-LV ORA of all run LVs (flagged ones included: r2 0.25 sets hold LVs flagged at the pool r2)
-    B, out = cev.top_genes(pool.X, a.top_n), {}
+    B, out, pool_hits = cev.top_genes(pool.X, a.top_n), {}, {}
     for db, (names, T) in terms.items():
-        hits = cev.ora_hits(cev.ora(B, T), a.fdr, bio["min_count"])
-        per = cev.hits_per_lv(hits, len(B))
-        out[f"{db}_best_nlp"], out[f"{db}_n_terms"] = per.best_nlp.to_numpy(), per.n_terms.to_numpy()
+        hits = pool_hits[db] = cev.ora_hits(cev.ora(B, T), a.fdr, bio["min_count"])
+        out[f"{db}_best_nlp"] = cev.hits_per_lv(hits, len(B)).best_nlp.to_numpy()
         if db == "bp":
             out["bp_hits_lv"], out["bp_hits_term"] = hits.lv.to_numpy(), hits.term.to_numpy()
             out["bp_n_terms_total"] = len(names)
-    row_of = {k: i for i, k in enumerate(zip(pool.models, pool.lvs))}
-    lv, term = [], []
+    row_of = {k: i for i, k in enumerate(pool.keys)}
+    sums = []
     for model, path in zip(a.summary_models, a.summaries):
         d = pd.read_csv(path)
         d = d[(d.AUC > bio["summary_auc"]) & (d.FDR < bio["summary_fdr"])]
-        lv += [row_of[(model, x)] for x in d.LV]
-        term += list(d.pathway)
-    codes, cats = pd.factorize(pd.Series(term))
-    out.update({"sum_hits_lv": np.asarray(lv), "sum_hits_term": codes, "sum_n_terms_total": len(cats)})
+        sums.append(pd.DataFrame({"lv": [row_of[k] for k in cev.lv_keys([model] * len(d), d.LV)], "term": d.pathway}))
+    sums = pd.concat(sums).drop_duplicates()     # a pathway listed twice for an LV counts once
+    codes, cats = pd.factorize(sums.term)
+    out.update({"sum_hits_lv": sums.lv.to_numpy(), "sum_hits_term": codes, "sum_n_terms_total": len(cats)})
     np.savez_compressed(a.out, models=pool.models, lvs=pool.lvs, **out)
     rows = []
     for m in pd.unique(pool.models):
-        sel = (pool.models == m) & clean
-        row, _, _ = score_lvs(pool.X[sel], terms, bio, a, length, gc)
-        rows.append({"set": f"run_{m}", "n_lvs": int(sel.sum()), **row})
+        idx = np.flatnonzero((pool.models == m) & clean)
+        hits = {db: h[np.isin(h.lv, idx)].assign(lv=lambda x: np.searchsorted(idx, x.lv)) for db, h in pool_hits.items()}
+        row, _, _ = score_lvs(pool.X[idx], terms, bio, a, length, gc, hits)
+        rows.append({"set": f"run_{m}", "n_lvs": len(idx), **row})
     pd.DataFrame(rows).to_csv(a.baseline, index=False)
     print(pd.DataFrame(rows).iloc[:, :12].to_string())
 
@@ -639,41 +644,35 @@ def bio_main(args):
     ap.add_argument("--run-bio", required=True, help="bio-runs npz")
     ap.add_argument("--out-dir", required=True)
     a = ap.parse_args(args)
-    bio, terms, out = json.loads(a.bio), load_terms(a.terms), Path(a.out_dir)
+    (genes, terms), bio, out = load_terms(a.terms), json.loads(a.bio), Path(a.out_dir)
     Z, lvs, members, meta = read_set(a.set_dir)
     d = np.load(a.run_bio, allow_pickle=True)
-    genes = cev.load_cache(a.z_cache)[3]
     assert Z.shape[0] == len(genes)
-    row, per_lv, _ = score_lvs(Z.T, terms, bio, a, *gene_properties(a.gene_properties, genes))
+    row, per_lv, masks = score_lvs(Z.T, terms, bio, a, *gene_properties(a.gene_properties, genes))
     row = {"set": meta["set"], "n_lvs": len(lvs), **row}
 
-    masks = cev.strata(Z, a.single_gene)
-    row_of = {k: i for i, k in enumerate(zip(d["models"], d["lvs"]))}
-    rows = np.array([row_of[k] for k in zip(members.model, members.LV)])
-    codes = pd.Categorical(members.metaLV, categories=lvs.metaLV).codes
-    assert (codes >= 0).all()
+    rows, codes = member_rows({k: i for i, k in enumerate(cev.lv_keys(d["models"], d["lvs"]))}, members, lvs)
     for db in bio["held_out"]:     # consensus vs its members, best hit strength
         med = pd.Series(d[f"{db}_best_nlp"][rows]).groupby(codes).median()
         gain = per_lv[f"{db}_gain"] = per_lv[f"{db}_best_nlp"] - med.reindex(range(len(lvs))).to_numpy()
         for s, m in masks.items():
-            row[f"{db}_gain_{s}"] = gain[m].median() if m.any() else np.nan
-            row[f"{db}_gain_pos_{s}"] = (gain[m] > 0).mean() if m.any() else np.nan
+            row[f"{db}_gain_{s}"] = gain[m].median()
+            row[f"{db}_gain_pos_{s}"] = (gain[m] > 0).mean()
     shuffled = np.random.default_rng(bio["null_seed"]).permutation(rows)
-    for name in ["bp", "sum"]:     # held-out ORA hits; in-sample CLAMP pathways
+    for name in ["bp", "sum"]:     # held-out ORA hits; in-sample CLAMP pathways (both unique (LV, term) pairs)
         H = cev.sparse.csr_matrix((np.ones(len(d[f"{name}_hits_lv"]), np.float32),
                                    (d[f"{name}_hits_lv"], d[f"{name}_hits_term"])),
                                   shape=(len(d["lvs"]), int(d[f"{name}_n_terms_total"])))
-        H.data[:] = 1              # a pathway listed twice still counts once
         obs, null = (cev.term_jaccard(H, r, codes, len(lvs)) for r in (rows, shuffled))
-        col = "coh_bp" if name == "bp" else "coh_sum"
+        col = f"coh_{name}"
         per_lv[col], per_lv[f"{col}_annotated"], per_lv[f"{col}_shared"] = obs.jaccard, obs.annotated, obs["shared"]
         for s, m in masks.items():
             sfx = "" if s == "all" else f"_{s}"
             row[f"{col}{sfx}"] = obs.jaccard[m].mean()
             row[f"{col}_null{sfx}"] = null.jaccard[m].mean()
             row[f"{col}_annotated{sfx}"] = obs.annotated[m].mean()
-            row[f"{col}_shared{sfx}"] = (obs["shared"][m] >= 0.5).mean()
-            row[f"{col}_shared_null{sfx}"] = (null["shared"][m] >= 0.5).mean()
+            row[f"{col}_shared{sfx}"] = (obs["shared"][m] >= bio["shared_min"]).mean()
+            row[f"{col}_shared_null{sfx}"] = (null["shared"][m] >= bio["shared_min"]).mean()
     tj = pd.read_csv(a.flags).set_index(["model", "LV"]).technical_joint
     tj = pd.Series(tj.loc[list(zip(members.model, members.LV))].to_numpy()).groupby(codes).mean()
     per_lv["mean_member_technical_joint"] = tj.reindex(range(len(lvs))).to_numpy()

@@ -67,9 +67,11 @@ consensus_eval:
     # CellMarker, so canonical/cellmarker are in-sample and only bp/azimuth are held out (bp overlaps Reactome).
     # strong_p: an LV is strong if its best hit has p < strong_p. top_n_alt: repeat of the held-out ORA at fewer
     # top genes, since top_n is the gene set the topj sets cluster on. summary_*: in-sample CLAMP pathways.
-    # leak_r: |r| with cDNA length or GC that counts as leakage.
+    # leak_r: |r| with cDNA length or GC that counts as leakage. shared_min: a cluster's members share a term if at
+    # least this share of them hold its most common term (coherence).
     bio: {databases: [bp, canonical, cellmarker, azimuth], held_out: [bp, azimuth], min_count: 3, strong_p: 1.0e-10,
-          top_n_alt: 50, summary_auc: 0.7, summary_fdr: 0.05, leak_r: 0.2, null_seed: 4, check_tol: 1.0e-9}
+          top_n_alt: 50, summary_auc: 0.7, summary_fdr: 0.05, leak_r: 0.2, shared_min: 0.5, null_seed: 4,
+          check_tol: 1.0e-9}
     headline: [n_lvs, median_overlap_to_consensus, frac_redundant_c0.5, recall_c0.9, recall_multi_c0.9,
                sh_share_c0.9_all, sh_share_c0.9_multi, sh_jshare_j0.25_all, sh_jshare_j0.25_multi,
                loro_recovery_c0.9_all, loro_recovery_j0.25_all,
@@ -81,4 +83,5 @@ consensus_eval:
     linkage: {mem_mb: 16000, runtime: 30, threads: 4}   # condensed distance 0.9 GB + linkage copy
     eval: {mem_mb: 16000, runtime: 60, threads: 4}
     check: {mem_mb: 4000, runtime: 30}     # zcache/reproduction checks and the report (peak ~2 GB)
-    bio: {mem_mb: 16000, runtime: 60}
+    bio: {mem_mb: 4000, runtime: 30}        # cev_bio, one set (peak ~1.2 GB)
+    bio_pool: {mem_mb: 8000, runtime: 60}   # cev_bio_check / cev_bio_runs: full cache + pool ORA

@@ -522,10 +522,16 @@ def cev_bio_db(db):
     """One ORA database as run.py bio-terms wants it (paths and sizes from a4_metalv_ora_args)."""
     a = a4_metalv_ora_args(db)
     d = {"name": db, "path": a["path"], "type": a["type"], "min_size": a["min_size"], "max_size": a["max_size"]}
-    src = A4_CFG["ora"]["databases"].get(db, {})
-    d.update({"exclude_regex": src["exclude_term_regex"]} if "exclude_term_regex" in src else {})
+    src = A4_CFG["ora"]["databases"].get(db, {})   # azimuth is not in there
+    if "exclude_term_regex" in src:
+        d["exclude_regex"] = src["exclude_term_regex"]
     d.update({k: src[k] for k in ("sheet", "term_column", "gene_column") if k in src})
     return d
+
+
+# shell arguments shared by cev_bio_runs and cev_bio, so the baseline rows and the set rows use the same settings
+CEV_BIO_ARGS = ("--terms {input.terms} --flags {input.flags} --gene-properties {input.props} --bio '{params.bio}' "
+                "--top-n {A4_CRISPERCAS_CFG[top_n]} --fdr {A4_CFG[ora][fdr][0]} --single-gene {CEV_EVAL[single_gene]}")
 
 
 rule cev_bio_terms:
@@ -568,8 +574,8 @@ rule cev_bio_check:
         sets=lambda wc, input: " ".join(os.path.dirname(p) for p in input.sets),
         ora=" ".join(v["legacy_ora"] for v in CEV_REPRO.values()),
     resources:
-        mem_mb=CEV_RES["bio"]["mem_mb"],
-        runtime=CEV_RES["bio"]["runtime"],
+        mem_mb=CEV_RES["bio_pool"]["mem_mb"],
+        runtime=CEV_RES["bio_pool"]["runtime"],
     conda: "clamp-analyses"
     shell:
         "python {input.script} bio-check --z-cache {input.z} --terms {input.terms} --set-dirs {params.sets} "
@@ -597,24 +603,21 @@ rule cev_bio_runs:
     params:
         bio=json.dumps(CEV_BIO),
     resources:
-        mem_mb=CEV_RES["bio"]["mem_mb"],
-        runtime=CEV_RES["bio"]["runtime"],
+        mem_mb=CEV_RES["bio_pool"]["mem_mb"],
+        runtime=CEV_RES["bio_pool"]["runtime"],
     conda: "clamp-analyses"
     shell:
-        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio-runs --z-cache {input.z} --terms {input.terms} "
-        "--flags {input.flags} --gene-properties {input.props} --bio '{params.bio}' --top-n {A4_CRISPERCAS_CFG[top_n]} "
-        "--fdr {A4_CFG[ora][fdr][0]} --single-gene {CEV_EVAL[single_gene]} --summaries {input.summaries} "
-        "--summary-models {A4_METALV_MODELS} --out {output.npz} --baseline {output.baseline} > {log} 2>&1"
+        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio-runs --z-cache {input.z} " + CEV_BIO_ARGS +
+        " --summaries {input.summaries} --summary-models {A4_METALV_MODELS} --out {output.npz} "
+        "--baseline {output.baseline} > {log} 2>&1"
 
 
 rule cev_bio:
     """ORA, yield, consensus vs members, member coherence and leakage of one set."""
     input:
         set=lambda wc: expand(rules.cev_hier_set.output, set=wc.set),
-        z=rules.cev_zcache.output,
         terms=rules.cev_bio_terms.output,
-        check=rules.cev_bio_check.output,
-        runs=rules.cev_bio_runs.output.npz,
+        runs=rules.cev_bio_runs.output.npz,   # gated on cev_bio_check through cev_bio_runs
         flags=f"{CEV_A4}/noise/flags_r{CEV_EVAL['pool_r2']}.csv",
         props=ancient(CEV_A4_CFG["gene_properties"]),
         script=CEV_SCRIPT,
@@ -635,10 +638,8 @@ rule cev_bio:
         runtime=CEV_RES["bio"]["runtime"],
     conda: "clamp-analyses"
     shell:
-        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio --set-dir {params.set_dir} "
-        "--z-cache {input.z} --terms {input.terms} --run-bio {input.runs} --flags {input.flags} "
-        "--gene-properties {input.props} --bio '{params.bio}' --top-n {A4_CRISPERCAS_CFG[top_n]} "
-        "--fdr {A4_CFG[ora][fdr][0]} --single-gene {CEV_EVAL[single_gene]} --out-dir {params.out} > {log} 2>&1"
+        "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python {input.script} bio --set-dir {params.set_dir} " + CEV_BIO_ARGS +
+        " --run-bio {input.runs} --out-dir {params.out} > {log} 2>&1"
 
 
 rule cev_aggregate:

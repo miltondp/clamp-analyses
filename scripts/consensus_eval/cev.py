@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.stats import hypergeom
+from scipy.stats import false_discovery_control, hypergeom
 from scipy.stats import t as student_t
 
 BLOCK = 1024  # rows per similarity block
@@ -62,6 +62,17 @@ def noisy_keys(flags_csv):
     return set(zip(flags.loc[flags.any_flag, "model"], flags.loc[flags.any_flag, "LV"]))
 
 
+def clean_mask(flags_csv, models, lvs):
+    """True for the (model, LV) pairs without a noise flag."""
+    noisy = noisy_keys(flags_csv)
+    return np.array([(m, l) not in noisy for m, l in zip(models, lvs)])
+
+
+def cache_genes(npz):
+    """The cache's gene order, without reading X (npz members load lazily)."""
+    return pd.Index(np.load(npz, allow_pickle=True)["genes"])
+
+
 def load_pool(npz, flags_csv=None, runs=None, gene_perm_seed=None):
     """Cache rows minus flagged LVs, in cache order (as cluster_metalv.py:101-109).
 
@@ -70,8 +81,7 @@ def load_pool(npz, flags_csv=None, runs=None, gene_perm_seed=None):
     X, models, lvs, genes = load_cache(npz)
     keep = np.ones(len(lvs), dtype=bool)
     if flags_csv is not None:
-        noisy = noisy_keys(flags_csv)
-        keep &= np.array([(m, l) not in noisy for m, l in zip(models, lvs)])
+        keep &= clean_mask(flags_csv, models, lvs)
     if runs is not None:
         assert set(runs) <= set(models), f"runs not in the cache: {sorted(set(runs) - set(models))}"
         keep &= np.isin(models, list(runs))
@@ -514,15 +524,6 @@ def term_matrix(terms, genes, min_size, max_size):
     return np.asarray(names, dtype=object), sparse.csr_matrix((data, (rows, cols)), shape=(len(names), len(genes)))
 
 
-def bh(p, axis_sorted=False):
-    """Benjamini-Hochberg over a 1-D array without NaNs."""
-    o = np.arange(len(p)) if axis_sorted else np.argsort(p, kind="stable")
-    v = p[o] * len(p) / np.arange(1, len(p) + 1)
-    out = np.empty(len(p))
-    out[o] = np.minimum(np.minimum.accumulate(v[::-1])[::-1], 1)
-    return out
-
-
 def ora(B, T):
     """Over-representation of each boolean row of B (LVs x genes) in each term of T (terms x genes).
 
@@ -533,23 +534,25 @@ def ora(B, T):
     N = int(annotated.sum())
     size = np.asarray(T.sum(1)).ravel().astype(np.int64)
     TT = T.T.tocsr()
-    out = []
+    parts = []     # (lv, term, overlap, query size) of every nonzero overlap
     for s in range(0, len(B), BLOCK):
         b = B[s:s + BLOCK]
-        q = (b & annotated).sum(1).astype(np.int64)
+        q = (b & annotated).sum(1)
         K = (sparse.csr_matrix(b, dtype=np.float32) @ TT).tocoo()
-        r, c, k = K.row, K.col, np.rint(K.data).astype(np.int64)
-        # few distinct (overlap, term size, query size) triples, so test each once
-        u, inv = np.unique(k * 10 ** 10 + size[c] * 10 ** 5 + q[r], return_inverse=True)
-        p = hypergeom.sf(u // 10 ** 10 - 1, N, (u // 10 ** 5) % 10 ** 5, u % 10 ** 5)[inv]
-        o = np.lexsort((p, r))
-        r, c, k, p = r[o], c[o], k[o], p[o]
-        start = np.flatnonzero(np.r_[True, r[1:] != r[:-1]]) if len(r) else np.empty(0, int)
-        adj = np.empty(len(r))
-        for i, j in zip(start, np.r_[start[1:], len(r)]):
-            adj[i:j] = bh(p[i:j], axis_sorted=True)
-        out.append(pd.DataFrame({"lv": r + s, "term": c, "count": k, "p": p, "p_adjust": adj}))
-    return pd.concat(out, ignore_index=True)
+        parts.append((K.row + s, K.col, np.rint(K.data).astype(np.int64), q[K.row]))
+    r, c, k, qr = (np.concatenate(x) for x in zip(*parts))
+    # few distinct (overlap, term size, query size) triples, so test each once
+    dims = (B.shape[1] + 1,) * 3
+    u, inv = np.unique(np.ravel_multi_index((k, size[c], qr), dims), return_inverse=True)
+    uk, us, uq = np.unravel_index(u, dims)
+    p = hypergeom.sf(uk - 1, N, us, uq)[inv]
+    o = np.lexsort((p, r))
+    r, c, k, p = r[o], c[o], k[o], p[o]
+    start = np.flatnonzero(np.r_[True, r[1:] != r[:-1]]) if len(r) else np.empty(0, int)
+    adj = np.empty(len(r))
+    for i, j in zip(start, np.r_[start[1:], len(r)]):
+        adj[i:j] = false_discovery_control(p[i:j])
+    return pd.DataFrame({"lv": r, "term": c, "count": k, "p": p, "p_adjust": adj})
 
 
 def ora_hits(o, fdr, min_count):
@@ -576,12 +579,11 @@ def ora_summary(per, hits, masks, n_terms, strong_p, null_per, prefix):
     """One database's columns of the biology row. masks: STRATA -> mask over the LVs. null_per:
     hits_per_lv of the same LVs with genes shuffled."""
     row, n, strong = {}, len(per), per.best_nlp > -np.log10(strong_p)
-    for s, m in masks.items():
-        ok = m.any()
-        row[f"{prefix}_annotated_{s}"] = (per.n_terms[m] > 0).mean() if ok else np.nan
-        row[f"{prefix}_null_annotated_{s}"] = (null_per.n_terms[m] > 0).mean() if ok else np.nan
-        row[f"{prefix}_best_{s}"] = per.best_nlp[m].median() if ok else np.nan
-        row[f"{prefix}_strong_{s}"] = strong[m].mean() if ok else np.nan
+    for s, m in masks.items():     # an empty stratum gives NaN (mean/median of an empty Series)
+        row[f"{prefix}_annotated_{s}"] = (per.n_terms[m] > 0).mean()
+        row[f"{prefix}_null_annotated_{s}"] = (null_per.n_terms[m] > 0).mean()
+        row[f"{prefix}_best_{s}"] = per.best_nlp[m].median()
+        row[f"{prefix}_strong_{s}"] = strong[m].mean()
         row[f"yield_{prefix}_strong_{s}"] = int(strong[m].sum())
         row[f"yieldfrac_{prefix}_strong_{s}"] = strong[m].sum() / n
     ann = per.n_terms > 0
@@ -604,10 +606,8 @@ def term_jaccard(H, rows, codes, k):
         ann = size > 0
         jac = np.nan
         if ann.sum() > 1:
-            A = M[np.flatnonzero(ann)]
-            inter = (A @ A.T).toarray()
-            union = size[ann][:, None] + size[ann][None, :] - inter
-            jac = offdiag(inter / union).mean()
+            A = M[np.flatnonzero(ann)].toarray() > 0
+            jac = offdiag(jaccard(A, A)).mean()
         out.append({"annotated": ann.mean(), "jaccard": jac,
                     "shared": np.asarray(M.sum(0)).max() / M.shape[0] if M.shape[1] else 0.0})
     return pd.DataFrame(out)
@@ -644,7 +644,7 @@ def gene_flag(r, p, cor=0.2, fdr=0.2, robust_z=4):
         rj, pj = r[:, j], p[:, j]
         ok = np.isfinite(pj)
         q = np.full(len(rj), np.nan)
-        q[ok] = bh(pj[ok])
+        q[ok] = false_discovery_control(pj[ok])
         med = np.nanmedian(rj)
         with np.errstate(invalid="ignore", divide="ignore"):
             z = (rj - med) / (1.4826 * np.nanmedian(np.abs(rj - med)))
