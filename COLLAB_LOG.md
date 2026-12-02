@@ -1,6 +1,6 @@
 # Collaboration log (trial period)
 
-What we learn about working together. Claude reads this at the start of each session and adds an entry whenever Milton gives feedback on how it works, or when Claude notices a lesson itself (marked "self"). Later, these lessons get folded into a polished CLAUDE.md (then `~/.claude/CLAUDE.md`).
+What we learn about working together. The rules for when to add an entry are in CLAUDE.md, "Collaboration log". Later, these lessons get folded into a polished CLAUDE.md (then `~/.claude/CLAUDE.md`).
 
 Entry format:
 

@@ -92,13 +92,12 @@ Research goes in three phases:
 - Research: don't overwrite or rerun existing results unless that is the task. New outputs go to new paths.
 
 ## 5. Verify before reporting
-- For a multi-step task, list the steps, each with the check that shows it worked.
 - Research: before you trust a metric, check that it moves with a planted signal, stays flat under a null, and is not just a proxy for something else (such as set size).
 - Engineering: write a failing test, then make it pass. Run the tests before and after a refactor.
 - Never call something done without running it. Report failures with the output.
 
 ## Plans and logs
-- Plans: numbered steps, each with a one-line check. No essays.
+- Plans for multi-step tasks: numbered steps, each with a one-line check that shows it worked. No essays.
 - Log entries in a living plan file (e.g. `PLAN.md`): 3–5 lines (what was done, the key numbers, the decision). Details go in output files and commit messages.
 
 ## Collaboration log (trial period)
