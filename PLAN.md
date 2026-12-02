@@ -50,19 +50,17 @@ Renumbered 2026-12-02: old Phases 3/4/5 are now 4/5/6, and 2.6 is now 5.1. Log e
   - `topj_complete_j020_f05`, `topj_average_j030_f04`, `topj_average_j020_f04` (all `_r015_median`);
   - plus Z_4reps and Z_6reps (their twins) as references.
   - Biology has to break the tie: on reproducibility the two families are level for multi-gene modules (see Log).
-  - Outcome (user, 2026-12-02): ticked. ORA (top-185, overlap >= 3) is the biology measure; fgsea did not beat it (Log, 2026-11-30). Biology does not break the hier/topj tie, so the choice stays open for 2.5. **GSEA dropped (user, 2026-12-02): stick with ORA.** No further fgsea work (seed-averaged `rank0` not pursued), and `select_metalvs.py gsea-best` stays as it is. The GSEA code (`cev_gsea_*` / `cev_fgsea_*` rules, `gsea.py`, `fgsea.R`, `envs/fgsea.*`, `eval.bio.gsea`) was deleted; it is in commit f0ce10d if ever needed. Later steps use ORA only.
+  - Outcome (user, 2026-12-02): ticked. ORA (top-185, overlap >= 3) is the biology measure; fgsea did not beat it (Log, 2026-11-30). Biology does not break the hier/topj tie, so the choice stays open for Phase 3. **GSEA dropped (user, 2026-12-02): stick with ORA.** No further fgsea work (seed-averaged `rank0` not pursued), and `select_metalvs.py gsea-best` stays as it is. The GSEA code (`cev_gsea_*` / `cev_fgsea_*` rules, `gsea.py`, `fgsea.R`, `envs/fgsea.*`, `eval.bio.gsea`) was deleted; it is in commit f0ce10d if ever needed. Later steps use ORA only.
 - [x] ~~2.5 Semi-synthetic benchmark.~~ Superseded (user, 2026-12-02) by Phase 3, which uses the published Saelens et al. 2018 benchmark and its ground truth instead of our own generator.
-- 2.6 (notebooks) moved to 5.1 (user, 2026-12-02).
 
 ### Phase 3: External benchmark: Saelens et al. 2018 module-detection evaluation
-Paper and code are in `lib/module-evaluation/`: `paper.pdf` (Nat Commun 9:1090) and `code/`, a clone of `saeyslab/moduledetection-evaluation` at c83d5b5; data on Zenodo 5532578. It has ground truth: 2 GeneNetWeaver synthetic datasets (E. coli RegulonDB, yeast MacIsaac) and real E. coli, yeast and human (GTEx, TCGA, SEEK) datasets with known regulatory modules; 4 scores (recovery, relevance, recall, precision) as fold over permuted known modules; a training/test parameter protocol. ICA-based decomposition won there. Question: how well does each manuscript method (CLAMPbase, CLAMPfull, PLIER, PCA, NMF, ICA, Flashier, MOFA-FLEX, GSSig, CoGAPS; the `pseudobulk.yaml` list) recover known modules, first alone and then with consensus? Each step gets its own plan (idea, minimal experiment, kill criterion) before it is run.
-- [ ] 3.1 Stage and reproduce (stop if this fails). `lib/` is gitignored, and its sources (repo + commit, Zenodo record, paper sha256) are pinned in `workflow/config/module_eval.yaml` (user, 2026-12-02); load that file in the Snakefile when the first rule needs it. Check the Zenodo download size before fetching. Build a Python env for the framework (py ≤ 3.9, Cython extensions, `cython-munkres`). Gate: rerun one of their ICA settings on one synthetic dataset and match their published score.
-- [ ] 3.2 Explore (scratch script, no rules): one synthetic dataset, ICA (positive control) vs CLAMPbase, one seed, with the paper's permuted-module baseline as the null. Includes the adapter that turns an LV loading matrix into modules (the paper's decomposition post-processing: z-score / FDR cutoff on positive and negative tails; plus our top-185 rule). Check: ICA through our adapter equals their ICA result.
+Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; code commit pinned in `workflow/config/module_eval.yaml`). It has ground truth: 2 GeneNetWeaver synthetic datasets (E. coli RegulonDB, yeast MacIsaac) and real E. coli, yeast and human (GTEx, TCGA, SEEK) datasets with known regulatory modules; 4 scores (recovery, relevance, recall, precision) as fold over permuted known modules; a training/test parameter protocol. ICA-based decomposition won there. Question: how well does each manuscript method (`pseudobulk.yaml` `methods:`) recover known modules, first alone and then with consensus?
+- [ ] 3.1 Stage and reproduce (stop if this fails). Data (Zenodo 5532578): check the size first and fetch only the archives needed, pinned in a `*_inputs.json` manifest fetched by `scripts/inputs/reference_inputs.py`. Reuse its `results/` (published scores, permuted-module baseline) instead of regenerating them. Build a Python env for the framework (py ≤ 3.9, Cython extensions, `cython-munkres`). Load `module_eval.yaml` in the Snakefile when the first rule needs it. Gate: rerun one of their ICA settings on one synthetic dataset and match their published score; keep the ICA loadings for 3.2.
+- [ ] 3.2 Explore (scratch script, no rules): one synthetic dataset, ICA (positive control, the 3.1 loadings) vs CLAMPbase, one seed, with the paper's permuted-module baseline as the null. First gate, before fitting CLAMPbase: its gene-set prior (organism GO sets for E. coli, yeast and synthetic data; human datasets use our gmts) must not leak the regulon-derived known modules (overlap check). Includes the adapter that turns an LV loading matrix into modules (the paper's decomposition post-processing: z-score / FDR cutoff on positive and negative tails; plus our top-185 rule). Check: ICA through our adapter equals their ICA result.
 - [ ] 3.3 Decide with the user whether to build. Settle here:
-  - Gene-set priors for the prior-based methods (CLAMP, PLIER, MOFA-FLEX, GSSig) on E. coli, yeast and synthetic data: organism GO sets, with a leakage check against the regulon-derived known modules. Human datasets use our existing gmts.
   - Datasets: synthetic first, or all 9.
   - Parameters: their grid with training/test scores, or each method's manuscript defaults.
-- [ ] 3.4 Single runs: every manuscript method, one seed, on the chosen datasets; scores per dataset and module definition. Snakemake area, rule prefix and config decided in 3.3 (CLAUDE.md "New analysis").
+- [ ] 3.4 Single runs: every manuscript method, one seed (the first of the 3.5 seeds, so 3.5 only adds the rest), on the chosen datasets; scores per dataset and module definition. Snakemake area, rule prefix and config decided in 3.3 (CLAUDE.md "New analysis").
 - [ ] 3.5 With consensus: several seeds per stochastic method, combined with the Phase 2 builders (the 2.3 shortlist settings, hier and topj) and scored the same way. Compare against the same method's single runs (median and spread over seeds) at matched module count. PCA is deterministic, so it gets no consensus. Decision rule fixed in the 3.5 plan.
 - [ ] 3.6 Notebook: per-method results and consensus vs single runs.
 
@@ -75,7 +73,7 @@ Paper and code are in `lib/module-evaluation/`: `paper.pdf` (Nat Commun 9:1090) 
 - [ ] 4.6 Notebook `01_ensemble`.
 
 ### Phase 5: Comparison and recommendation
-- [ ] 5.1 Notebooks `02_computational` and `03_biological` (moved from 2.6, user, 2026-12-02).
+- [ ] 5.1 Notebooks `02_computational` and `03_biological`.
 - [ ] 5.2 Notebook `04_summary`: trade-off curves, size-matched comparisons, recommended set.
 - [ ] 5.3 (Later) Connect the chosen set to the `consensus.smk` downstream steps (projection, LINCS, GLS).
 - [ ] 5.4 Cleanup once everything else is done: remove the `00_reproduction` notebook (and its `.executed.ipynb`) and its `cev_report_00` rule, and drop it from the aggregate. Before that, move any number later notebooks cite (flag counts, set sizes) into `02_computational` or `04_summary`. Keep the `cev_reproduction` / `cev_zcache_check` rules: they are cheap, and they guard the inputs of every set.
@@ -391,9 +389,7 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
    - Match the two sets with the Hungarian algorithm on cosine. Report the fraction matched at cos ≥ 0.9 and the median matched cosine.
    - Leave-one-run-out (LORO) gives a robustness score for each consensus LV.
    - This is the main reason to add GTEx runs.
-2. **A semi-synthetic benchmark gives ground truth for the combining step.** (Superseded 2026-12-02 by Phase 3.)
-   - Take known modules (clean S123 LVs or Z_6reps) and generate pseudo-runs. In each pseudo-run, a module may be missing, perturbed to a target cosine, split or merged, and spurious LVs are added.
-   - Score each method by ARI, module recovery and false consensus LVs.
+2. **Semi-synthetic generator:** superseded 2026-12-02 by Phase 3.
 3. **Nulls calibrate the thresholds.**
    - Shuffling gene labels within each LV, per run, calibrates `min_cos`.
    - Shuffling run labels while keeping clusters calibrates `min_models`: how many clusters span ≥ m runs by chance.
@@ -739,6 +735,6 @@ Split-half and LORO procedure:
 - Sanity checks:
   - A stricter `min_cos` raises cohesion and lowers coverage.
   - The gene-permutation null gives close to zero replicated clusters.
-  - Phase 3: the framework's permuted-module baseline scores ≈ 1 (fold), and ICA matches the paper.
+  - Phase 3: the 3.1 and 3.2 gates pass.
   - The metrics separate Z_4reps from Z_6reps in sensible directions; check this before scoring the ensemble sets.
 - Notebooks 00–04 render, and their `.executed.ipynb` files get reviewed.

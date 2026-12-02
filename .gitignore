@@ -99,5 +99,5 @@ logs_claude/
 *.pfx
 .secrets/
 
-# Third-party code and papers, fetched locally; sources pinned in workflow/config/module_eval.yaml.
-lib/
+# Third-party code and papers, fetched locally; code commit pinned in workflow/config/module_eval.yaml.
+/lib/

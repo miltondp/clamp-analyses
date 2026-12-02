@@ -1,13 +1,7 @@
-# External module-detection benchmark (Saelens et al. 2018, Nat Commun 9:1090,
-# doi:10.1038/s41467-018-03424-4). PLAN.md, Phase 3. lib/ is gitignored; these pins
-# say how to rebuild it. Not yet loaded by the Snakefile (wired in step 3.1).
+# External module-detection benchmark: Saelens et al. 2018, Nat Commun 9:1090,
+# doi:10.1038/s41467-018-03424-4. The code has no installable package, so its clone
+# in lib/module-evaluation/code (gitignored) is pinned here.
 module_eval:
   framework:
     repo: https://github.com/saeyslab/moduledetection-evaluation.git
     commit: c83d5b5503ecc7925c438e5fe85f3206a9a7d7b1
-    path: lib/module-evaluation/code
-  data:
-    zenodo_record: https://zenodo.org/record/5532578
-  paper:
-    path: lib/module-evaluation/paper.pdf
-    sha256: 82a2d377060a7feec19ba7f70794d9f67cc86aa4eaf9a2ef0528c219edb3abff
