@@ -1,0 +1,25 @@
+# Saelens et al. 2018 module-detection framework (lib/module-evaluation/code; pin in
+# workflow/config/module_eval.yaml). Old APIs: pandas < 2, distutils (py <= 3.9),
+# sklearn 1.0.2 (FastICA whiten default before the 1.1/1.3 change).
+# After creating: cd lib/module-evaluation/code/lib && python setup.py build_ext --inplace
+name: module-eval
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.9
+  - numpy=1.23
+  - pandas=1.5
+  - scipy=1.9
+  - scikit-learn=1.0.2
+  - statsmodels=0.13
+  - cython=0.29
+  - matplotlib-base
+  - c-compiler
+  - r-base=4.3
+  - r-fdrtool
+  - rpy2
+  - pip
+  - pip:
+      - fisher==0.1.14
+      - git+https://github.com/jfrelinger/cython-munkres-wrapper.git@38588d619373cfc7487dc92f323e46608550df2c
