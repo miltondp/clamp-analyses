@@ -206,6 +206,18 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
   - **fgsea crashes:** a worker died with `malloc(): unsorted double linked list corrupted` four times (one in the aborted first run, one in the benchmark, two in the shortlist), always fgsea 1.40.0 on GO BP; never with 1.32.2, but its 4,500 GO BP fits are too few to say it is version-specific (fewer than one crash expected at the 1.40.0 rate). Cause unknown. `fgsea.R` retries a dead LV with the same seed and recomputes 10% of LVs; all 4,878 re-checks (LV x database; 3,120 benchmark, 1,758 shortlist) matched bit for bit. It does not rule out a corruption that changes nothing we re-check.
   - **`select_metalvs.py gsea-best` (noted, not changed; the user's decision).** It takes the minimum p / padj and maximum NES over fgsea's 10 repetitions (PhenoPLIER takes the maximum p), with BH only over the 2 gene sets within an LV. A scratch re-run of the CRISPR fgsea step on Z_4reps (seed and version dependent; the real `gsea_best.csv` is not on this machine): current rule 52 of 1,058 metaLVs, maximum p over reps 32, BH over all 2,116 LV x set pairs 0 (min, median or max p). Raw p < 0.05 (max over reps): 60 LVs, no excess over chance. It feeds the supplementary table, `supp8` and Figure 5's `pass_gsea`.
   - **Bug caught before use:** fgsea p-values are floored at eps = 1e-10, so `strong` (p < 1e-10) would have scored every fgsea set 0. `strong` is now p <= 1e-10 and the best p is capped for every method.
+- 2026-12-02: /simplify of the 2.3 ORA code.
+  - Changes:
+    - `cev.ora` tests each distinct (overlap, term size, query size) once over all blocks; this cut `hypergeom.sf` calls about 7x.
+    - `bio-runs` reuses the pool-pass top-n hits for each run's baseline row.
+    - `bio` reads the gene order from `terms.npz` and no longer decompresses `Z_all.npz`.
+    - Smaller fixes: scipy `false_discovery_control` replaces our own BH; `term_jaccard` uses `jaccard`; shared `member_rows` / `clean_mask` / `CEV_BIO_ARGS`; config `bio.shared_min`.
+    - Resources: `bio` 4 GB / 30 min, and a new `bio_pool` 8 GB / 60 min for the check and the runs.
+  - Rerun of `cev_bio_check`, `cev_bio_runs`, 75× `cev_bio` and the aggregate: 4 min in all. `bio-runs` went from 7 min 20 s to 2 min 13 s, and the `cev_bio` fan-out from about 3.7 min to 70 s.
+  - Results:
+    - `bio.log` is identical (still 1e-12 against `run_ora.R`, and 0 `gene_flag` differences).
+    - `baseline.csv` is identical.
+    - `biology.csv` and `bio_per_lv.csv` are identical except the `coh_*` columns, which differ by <= 1.4e-7: the old Jaccard divided in float32.
 
 ---
 
