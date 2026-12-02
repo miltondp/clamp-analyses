@@ -43,11 +43,12 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
 - [x] 2.2c Hierarchical clustering on top-gene overlap (`topj_*` sets): distance = 1 − Jaccard of each LV's top-185 positive genes, instead of cosine on raw loadings. Same grid machinery and the same evaluation. Grid `min_jac` [0.05, 0.1, 0.15, 0.2, 0.3] × both linkages × `min_frac` [0.3–0.6] (40 sets). Also added `recall_multi_c0.9` to the headline. Results are in the Log and Key facts.
 - [x] 2.2d Wrap `CEV_SCRIPT` / `CEV_LIB` (`run.py`, `cev.py`) in `ancient()`, so code edits no longer rerun the cev area (166 jobs today, about 2k after 2.4). Results are in the Log and Key facts.
 - [x] 2.4 Robustness: split-half and LORO for the hierarchical sets (both `hier_*` and `topj_*`), plus both nulls. Why first, and the decisions taken (2026-11-27): Implementation, "Step 2.4". Numbering is kept, so older references to "2.4" still mean split-half.
-- [ ] 2.3 **(next)** Biological metrics: ORA, member pathway coherence, technical leakage, on the 2.4 shortlist only (user, 2026-11-27):
+- [x] 2.3 Biological metrics: ORA, member pathway coherence, technical leakage. Details: Implementation, "Step 2.3". The ORA half covers **all 75 sets** (user, 2026-11-30: the vectorised ORA removed the cost that limited it to the shortlist). The GSEA half (R `fgsea`, "is it better than ORA?") comes after the ORA review and covers the benchmark and the shortlist only. Shortlist (user, 2026-11-27), still what the decision is made on:
   - `hier_complete_c070_f04`, `hier_complete_c060_f05`, `hier_average_c070_f04`, `hier_average_c060_f05`;
   - `topj_complete_j020_f05`, `topj_average_j030_f04`, `topj_average_j020_f04` (all `_r015_median`);
   - plus Z_4reps and Z_6reps (their twins) as references.
   - Biology has to break the tie: on reproducibility the two families are level for multi-gene modules (see Log).
+  - Outcome (user, 2026-12-02): ticked. ORA (top-185, overlap >= 3) is the biology measure; fgsea did not beat it (Log, 2026-11-30). Biology does not break the hier/topj tie, so the choice stays open for 2.5. Not done: a seed-averaged fgsea `rank0`. Still the user's decision: `select_metalvs.py gsea-best` (best-of-10 rule; Log, 2026-11-30, GSEA half).
 - [ ] 2.5 Semi-synthetic benchmark.
 - [ ] 2.6 Notebooks `02_computational` and `03_biological`.
 
@@ -179,6 +180,33 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
       | Z_6reps | 618 | 0.50 (0.49) | 0.62 (0.79) | 0.84 |
 
   - Decisions (user, 2026-11-27): the 2.3 shortlist is in Status. **Phase 5 (GTEx) is deferred:** 5-vs-5 ranks methods with gaps of about 10 SD, so it is needed only later, as a generalization check. Keep the subset sets (86 GB after /simplify) until Phase 3 is done.
+- 2026-11-30: Step 2.3, ORA half run and reviewed.
+  - Changes: `cev.py` "Biology" section (6 new tests, 24 in all, pass), `run.py bio-terms / bio-check / bio-runs / bio`, the `eval.bio` config, rules `cev_bio_*`, `report/biology.csv` (75 sets + 10 single-run rows) and headline columns (3 kept after the review, below). Run: 11 min, 78 jobs; every earlier `headline` / `metrics_all` / `robustness` column is identical to before.
+  - `cev_bio_check` first failed on CellMarker (our reader trimmed a non-breaking space that readxl keeps, merging two spellings of one term). Fixed at the source at the user's choice, with the tolerance unchanged; now all 8 database x set tables match `run_ora.R` to 1e-12 and `gene_flag` differs for 0 of 17,280 run LVs.
+  - Gene-shuffled nulls: 2–6% annotated in every set (bp and azimuth, overlap >= 3).
+  - **Informativeness (75 sets).** Not independent of what we already have: `bp_best_all` (rho 0.93), `coh_bp` (0.98) and `coh_sum` (0.99) follow `median_overlap_to_consensus`, i.e. cohesion; `bp_recovered` / `azimuth_recovered` follow size (0.86 / 0.94); `azimuth_best_multi` is 0 in most sets. `yield_bp_strong_multi` follows size (0.70; 0.94 within hier). Annotated shares span only about 0.1 across the shortlist.
+  - **Family comparison (multi-gene LVs), by two matchings; pairs reuse hier sets, so they are not independent.**
+    - Same `n_lvs` (22 pairs): topj has about 100 more multi-gene LVs (22/22), lower per-LV strength (median bp best −1.0, wins 5%), higher strong yield (+25, wins 91%), lower `coh_bp_multi` (wins 27%).
+    - Same number of multi-gene LVs (23 pairs): the gaps shrink to about nothing (bp best −0.5, wins 35%; strong share −0.01; coherence +0.01). The topj sets get there with about 280 fewer LVs, the difference being single-gene LVs.
+    - Per LV (multi-gene; counterpart in the other family at cos >= 0.9 or Jaccard >= 0.25): modules both find are equal (bp best 9.2 topj vs 9.4 hier; the same module has the same best hit in half the pairs). topj-only modules (about 100 per set) are weaker: bp best 5.7, 65% annotated, 29% strong, 17.5% leakage (shared: 74%, 47%, 11%). They are far above the shuffled null (4%) and look like a single run's own multi-gene LVs (77%, 28%). hier-only modules are few (16 per set) but strong (8.5).
+  - Consensus vs members: the median member and the consensus are equal (median gain 0; about half of the LVs gain). The median combine neither adds nor loses bp strength.
+  - Leakage (|r| >= 0.2): topj +0.02 overall in every pair; 6–10% across sets vs 9–12% in single runs.
+  - top-50 and top-185 agree in direction.
+  - Reading: biology does not break the tie in either direction.
+  - Review (user, 2026-11-30): headline `bp_best_multi`, `yield_bp_strong_multi`, `leak_r0.2`; `coh_bp` and `azimuth_annotated_multi` stay in `biology.csv` only. Correction to that review: strong GO BP share of multi-gene LVs is 0.42–0.49 in 8 of the 9 shortlist/reference sets and 0.39 in `topj_average_j020_f04` (single runs: mean 0.28).
+- 2026-11-30: Step 2.3, GSEA half run. Reviewed and 2.3 ticked by the user on 2026-12-02; next is 2.5 (present a plan first).
+  - Changes: `envs/fgsea.{yaml,post-deploy.sh}` (fgsea 1.40.0, Bioconductor RELEASE_3_24 commit a32f814, R 4.5.3; `clamp-analyses` untouched, `check_setup.py` passes), `scripts/consensus_eval/{fgsea.R,gsea.py}`, config `eval.bio.gsea`, rules `cev_gsea_*` / `cev_fgsea_*`, both hooked into `consensus_eval_archs4`, 28 tests. Benchmark 62 min, shortlist 42 min (2,932 distinct LVs of 9 sets), `report/biology_gsea.csv`. Earlier report files byte-identical; its ORA rows equal `biology.csv`.
+  - **Decision rule (fixed before the run): ORA stays the default.** Every method passes the null (share of shuffled LVs with a hit <= 7%, limit 10%), but no fgsea ranking beats ORA on replicability and on planted recovery in both patterns.
+    - Hit Jaccard of reciprocal-best-hit pairs, GO BP / Azimuth: ORA top-185 0.22 / 0.18; `rank0` 0.16 / 0.10 (paired difference −0.11 [−0.14, −0.09] / −0.09 [−0.11, −0.06]); `raw_p1` and `log1p_p1` 0.04–0.06 / no hits. Spearman is not used: ORA's is mostly untouched terms tied at p = 1.
+    - Planted GO BP power at strengths 0.1 / 0.2 / 0.4: concentrated, ORA185 0.79 / 1 / 1, `rank0` 0.01 / 0.31 / 0.97; spread, ORA185 0.03 / 0.16 / 0.43, `rank0` 0 / 0.25 / 0.95. `raw_p1` (PhenoPLIER's) <= 0.05 everywhere.
+    - `raw_p1` annotates 12% of run LVs on GO BP and 0% on Azimuth; without the leading-edge >= 3 rule 26% and 0%. The newer version does not change this; 1.40.0 is conservative for the weighted rankings (raw p < 0.05 in 2.6–3.5% of null tests, 1.32.2: 5%).
+    - `rank0` depends on the seed (random order of the ~94% zero loadings): mean hit Jaccard between seeds about 0.4 (GO BP) and 0.31–0.38 (Azimuth). A seed-averaged version was not tested.
+    - Hub removal (single-gene LVs, top gene set to 0): ORA185 keeps its hits (Jaccard 0.91). `rank0` gives 0.29, but kept and removed LVs use different tie orders and two seeds of one LV already give about 0.4, so that is mostly seed noise.
+  - **Shortlist:** in the two hier/topj pairs of similar size (`hier_average_*` vs `topj_average_j020_f04`) `rank0` points the same way as ORA: hier annotates and is strong more often, and GO BP strong yield is about equal. Across the 9 sets the methods' rankings agree only partly (Spearman of ORA185 with `rank0`, GO BP / Azimuth: annotated 0.78 / 0.67, strong share 0.47 / 0.39, yield 0.53 / 0.78), so a per-method ranking of 9 sets is not reliable. For Azimuth `rank0` finds more strong LVs than ORA (+34–62% yield); for GO BP it finds 34–46% fewer.
+  - **fgsea crashes:** a worker died with `malloc(): unsorted double linked list corrupted` four times (one in the aborted first run, one in the benchmark, two in the shortlist), always fgsea 1.40.0 on GO BP; never with 1.32.2, but its 4,500 GO BP fits are too few to say it is version-specific (fewer than one crash expected at the 1.40.0 rate). Cause unknown. `fgsea.R` retries a dead LV with the same seed and recomputes 10% of LVs; all 4,878 re-checks (LV x database; 3,120 benchmark, 1,758 shortlist) matched bit for bit. It does not rule out a corruption that changes nothing we re-check.
+  - **`select_metalvs.py gsea-best` (noted, not changed; the user's decision).** It takes the minimum p / padj and maximum NES over fgsea's 10 repetitions (PhenoPLIER takes the maximum p), with BH only over the 2 gene sets within an LV. A scratch re-run of the CRISPR fgsea step on Z_4reps (seed and version dependent; the real `gsea_best.csv` is not on this machine): current rule 52 of 1,058 metaLVs, maximum p over reps 32, BH over all 2,116 LV x set pairs 0 (min, median or max p). Raw p < 0.05 (max over reps): 60 LVs, no excess over chance. It feeds the supplementary table, `supp8` and Figure 5's `pass_gsea`.
+  - **Bug caught before use:** fgsea p-values are floored at eps = 1e-10, so `strong` (p < 1e-10) would have scored every fgsea set 0. `strong` is now p <= 1e-10 and the best p is capped for every method.
+
 ---
 
 ## Context
@@ -407,8 +435,8 @@ What to reuse:
 
 - **`cluster_metalv.py`**: call its `cache` subcommand, and feed `cev_flags` output to `cluster --flags`. Don't edit it (see Key facts). Flags come from re-thresholding the legacy file, not from its `flags` or `noise` subcommands.
 - **Config globals and helpers** instead of new literals: model order `A4_METALV_MODELS`, top genes `A4_CRISPERCAS_CFG["top_n"]` (185), ORA `--top-pct {A4_CFG[ora][top_pct]}`, ORA databases `A4_METALV_ORA`.
-- **`scripts/archs4/coverage/run_ora.R`**: pass `--model-manifest`, and get the database arguments from `a4_metalv_ora_args(db)`. Use `--lv-subset` for ORA deduplication and size-matched subsets instead of writing subset Z files. Aggregate the results the way `consensus_ora_aggregate` (`consensus.smk:480`) does.
-- **`run_analysis.R --stage gene_level`**: use it for leakage, with `gene_properties.csv` symlinked. Its output already has r, `_FDR` and `_robust_z` columns for every test, so the variant without the robust-z rule is a column filter (|r| ≥ 0.2 and FDR < 0.2, the `TH` values at `run_analysis.R:39`), not a separate Python implementation.
+- **`scripts/archs4/coverage/run_ora.R`** (superseded by `cev.ora` for 2.3; its legacy tables are what `cev_bio_check` compares against): pass `--model-manifest`, and get the database arguments from `a4_metalv_ora_args(db)`. Use `--lv-subset` for ORA deduplication and size-matched subsets instead of writing subset Z files. Aggregate the results the way `consensus_ora_aggregate` (`consensus.smk:480`) does.
+- **`run_analysis.R --stage gene_level`** (superseded by `cev.gene_property_tests`, checked against the legacy `gene_flag`): use it for leakage, with `gene_properties.csv` symlinked. Its output already has r, `_FDR` and `_robust_z` columns for every test, so the variant without the robust-z rule is a column filter (|r| ≥ 0.2 and FDR < 0.2, the `TH` values at `run_analysis.R:39`), not a separate Python implementation.
 - **PhenoPLIER clustering code**: port it into `cev.py` with the fixes listed in Key facts.
 - **Hungarian matching**: `scipy.optimize.linear_sum_assignment`. The repo has no matcher besides the greedy one in `benchmark.py:49-62`.
 
@@ -529,6 +557,24 @@ Moved ahead of 2.3 on 2026-11-27, after the 2.2c review. Not run yet. Present a 
   - **LORO.** Each full-set LV's share of the 10 leave-one-out sets with a best cos ≥ `match_cos`.
 - **min_frac collapses in 5-run halves.** `resolve_min_models` gives 2, 2, 3, 3 for min_frac 0.3, 0.4, 0.5, 0.6, so in split-half f03 = f04 and f05 = f06. LORO (9 runs) gives 3, 4, 5, 6, the same as full. So split-half ranks (linkage, cut) at 2 or 3 runs, and LORO is what separates min_frac.
 
+### Step 2.3: biological metrics (ORA half, then GSEA half)
+
+Approved plan, 2026-11-30.
+
+**Engine.** `cev.ora` (vectorised hypergeometric, BH within LV over the terms an LV overlaps) replaces `run_ora.R` here, and `cev.gene_property_tests` / `gene_flag` replace `run_analysis.R --stage gene_level`. `cev_bio_check` holds both to the legacy outputs, and every scoring rule takes its `.ok` as an input:
+- ORA vs the legacy `enrichment.csv.gz` of both reproduce sets and the 4 databases: same rows at p.adjust < 0.05, equal counts, p and p.adjust within 1e-9 relative, same eligible terms.
+- `gene_flag` vs the legacy flags of the 10 runs: 0 differences.
+
+**Decisions (user, 2026-11-30).**
+- Databases: bp and azimuth are held out (headline); canonical and cellmarker are in-sample (CLAMP's prior was C2ALL + Reactome + CellMarker; GO BP overlaps Reactome in content, so it is not fully independent). `archs4_cell_lines` is not used.
+- A term counts as a hit at p.adjust < 0.05 **and** overlap >= 3 genes. Without the floor, Azimuth's 5–10-gene terms hit 14–21% of gene-shuffled consensus LVs.
+- The same ORA is repeated at the top 50 genes for the held-out databases, since top-185 is the gene set `topj` clusters on.
+- CellMarker is read as readxl does: only ASCII whitespace is trimmed, so `Spermatogonial stem cell` and the spelling ending in a non-breaking space stay separate terms, as in `run_ora.R`. (The first `cev_bio_check` failed on this.)
+
+**Metrics** (all / single-gene / multi-gene LVs): share annotated with its gene-shuffled null, median best -log10 p, share strong (p < 1e-10), terms per LV, distinct best terms, mutual-best LV–term pairs, % terms recovered (saturated, not headlined); **yield** (number of strong LVs, and share of `n_lvs`); consensus minus median-of-members best -log10 p; member coherence (pairwise Jaccard, held-out bp hits and in-sample CLAMP pathways, with a shuffled-member null); leakage. `bio/runs/baseline.csv` scores the 10 runs' own LVs the same way.
+
+**GSEA half (done 2026-11-30, results in the Log; review pending).** `fgsea` in its own env with a pinned revision >= 1.37.1 (tied gene sets, p-values near ES = 1); `clamp-analyses` keeps 1.32.2, which clusterProfiler and the CRISPR step use. Benchmark: calibration on shuffled LVs, replicability over reciprocal-best-hit run pairs, planted terms (two patterns), hub sensitivity, cost; then the shortlist. Pilot (16 Z_4reps LVs, 1.32.2): with `gseaParam = 0` and zero loadings left in gene-name order every shuffled LV was 'annotated'; random tie order fixed that. Pilot numbers are hypotheses; the benchmark uses other LVs.
+
 ### Config: `workflow/config/consensus_eval.yaml` (sketch)
 
 Only what is genuinely new goes here. The rules derive the rest:
@@ -606,11 +652,11 @@ cev_evaluate                  sets/{set}/full -> sets/{set}/eval/{metrics.csv, p
 cev_compare                   sets/{set}/{half*,loro_*} -> sets/{set}/eval/{split_half.csv, loro.csv}   (one CPU rule)
 cev_null                      -> null/{gene_perm,label_perm}_r{r2}.csv
 cev_synthetic                 -> synthetic/{method}.csv
-cev_ora_lvs                   union of unique consensus LVs (hashed by top-gene set) across sets
-                              -> ora/{db}/   (run_ora.R --lv-subset, once per db)
-cev_coherence                 -> sets/{set}/eval/coherence.csv
-cev_leakage                   -> sets/{set}/leakage/
-cev_aggregate                 -> report/{metrics_all.csv, ora_all.csv}   (per-set ORA summaries by lookup)
+cev_bio_terms                 ORA databases -> bio/terms.npz   (terms x genes, read once)
+cev_bio_check                 cev.ora vs legacy run_ora.R tables, gene_flag vs legacy flags -> checks/bio.ok
+cev_bio_runs                  ORA of every run LV -> bio/runs/{run_lvs.npz, baseline.csv}
+cev_bio                       sets/{set}/full -> sets/{set}/eval/{bio_per_lv.csv, bio.csv}   (one per set)
+cev_aggregate                 -> report/{metrics_all.csv, headline.csv, robustness.csv, biology.csv}
 cev_report_00..04 (notebook:) -> report/*.complete
 consensus_eval_archs4 (aggregate)  ->  Snakefile: rule consensus_evaluation
 ```
