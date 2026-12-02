@@ -1,28 +1,30 @@
 {
   "schema_version": 1,
-  "note": "Saelens et al. 2018 module-detection benchmark inputs (Zenodo 5532578, version 2.0.0). Unzip into data/module_eval/; the framework clone (module_eval.yaml) expects data/ and results/ at its root.",
+  "note": "Saelens et al. 2018 module-detection benchmark inputs (Zenodo 5532578, version 2.0.0); md5 matches the Zenodo record, sha256 computed locally. Unzip both into data/module_eval/, then symlink lib/module-evaluation/code/{data,results} to data/module_eval/{data,results} (the framework clone, pinned in module_eval.yaml, expects them at its root).",
   "assets": {
     "module_eval_data": {
       "path": "data/module_eval/data.zip",
-      "group": "module_eval",
       "bundled": false,
       "url": "https://zenodo.org/records/5532578/files/data.zip?download=1",
       "sha256": "80ebf32bfa516b5c991847acf708674fba6f7ef891625f639554c603200ba586",
       "md5": "f516d53b13a4d359c1a5cdc14438e705",
       "bytes": 1292273709,
-      "doi": ["10.5281/zenodo.5532578", "10.1038/s41467-018-03424-4"],
-      "verification": "md5 matches the Zenodo record; sha256 computed locally."
+      "doi": [
+        "10.5281/zenodo.5532578",
+        "10.1038/s41467-018-03424-4"
+      ]
     },
     "module_eval_results": {
       "path": "data/module_eval/results.zip",
-      "group": "module_eval",
       "bundled": false,
       "url": "https://zenodo.org/records/5532578/files/results.zip?download=1",
       "sha256": "ccde88fdb0490bee8038afd77a9c9945b34d1678bb4240b1e829d059a99617ce",
       "md5": "4c11cf0dec6fc44cf918736899864ca3",
       "bytes": 520434256,
-      "doi": ["10.5281/zenodo.5532578", "10.1038/s41467-018-03424-4"],
-      "verification": "md5 matches the Zenodo record; sha256 computed locally."
+      "doi": [
+        "10.5281/zenodo.5532578",
+        "10.1038/s41467-018-03424-4"
+      ]
     }
   }
 }
