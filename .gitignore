@@ -98,3 +98,6 @@ logs_claude/
 *.p12
 *.pfx
 .secrets/
+
+# Third-party code and papers, fetched locally; sources pinned in workflow/config/module_eval.yaml.
+lib/
