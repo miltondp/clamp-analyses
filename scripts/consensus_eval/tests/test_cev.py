@@ -386,51 +386,5 @@ class BiologyTest(unittest.TestCase):
         self.assertEqual(np.flatnonzero(flag).tolist(), [0])
 
 
-class GseaTest(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        sys.path.insert(0, str(HERE.parent))
-        cls.gsea = load("gsea", HERE.parent / "gsea.py")
-
-    def test_strong_at_the_p_value_floor(self):
-        # fgsea never returns p < eps (= strong_p): a floored hit is strong, and best is capped for every method
-        p = np.array([[1e-10, .5], [1e-30, .5], [1e-9, .5], [1e-30, .5]])
-        hit = np.array([[1, 0], [1, 0], [1, 0], [0, 0]], dtype=bool)
-        strong, best = self.gsea.strong_and_best(self.gsea.Method(p, hit), 1e-10)
-        self.assertEqual(strong.tolist(), [True, True, False, False])
-        np.testing.assert_allclose(best, [10, 10, 9, 0])
-
-    def test_terms_round_trip(self):
-        T = sparse.csr_matrix(np.array([[1, 1, 0, 1], [0, 0, 1, 1]], dtype=np.float32))
-        with tempfile.TemporaryDirectory() as d:
-            Path(d, "in").mkdir()
-            self.gsea.save_matrix(Path(d, "in"), np.arange(8, dtype=np.float32).reshape(2, 4),
-                                  pd.DataFrame({"group": ["x", "y"], "lv": ["a", "b"]}), list("wxyz"),
-                                  {"bp": (["T1", "T2"], T), "azimuth": (["T1", "T2"], T)})
-            got = [l.rstrip("\n").split("\t") for l in open(Path(d, "in", "terms_bp.tsv"))]
-            self.assertEqual(got, [["T1", "w", "x", "z"], ["T2", "y", "z"]])
-            X = np.fromfile(Path(d, "in", "X.f32"), dtype="<f4").reshape(2, 4)
-            np.testing.assert_array_equal(X, [[0, 1, 2, 3], [4, 5, 6, 7]])
-
-    def test_method_from_gsea_bh_and_leading_edge_floor(self):
-        p = np.array([[1e-6, 0.5, np.nan, 1e-5], [0.9, 0.8, 0.7, 0.6]])
-        le = np.array([[5, 9, 0, 2], [5, 5, 5, 5]])
-        m = self.gsea.Method.from_gsea(p, le, 0.05, 3)
-        self.assertEqual(m.hit.tolist(), [[True, False, False, False], [False] * 4])   # term 3: p ok, leading edge 2
-        self.assertEqual(m.p[0, 2], 1.0)                                               # NaN p = not tested
-
-    def test_jaccard_and_spearman_rows(self):
-        A = np.array([[True, True, False], [False, False, False]])
-        B = np.array([[True, False, False], [False, False, False]])
-        j = self.gsea.jaccard_pairs(A, B)
-        self.assertAlmostEqual(j[0], 0.5)
-        self.assertTrue(np.isnan(j[1]))
-        x = np.random.default_rng(0).random((3, 50))
-        y = x + np.random.default_rng(1).random((3, 50))
-        from scipy.stats import spearmanr
-        for i in range(3):
-            self.assertAlmostEqual(self.gsea.spearman_rows(x, y)[i], spearmanr(x[i], y[i])[0], places=10)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -69,19 +69,7 @@ consensus_eval:
     # top genes, since top_n is the gene set the topj sets cluster on. summary_*: in-sample CLAMP pathways.
     # leak_r: |r| with cDNA length or GC that counts as leakage.
     bio: {databases: [bp, canonical, cellmarker, azimuth], held_out: [bp, azimuth], min_count: 3, strong_p: 1.0e-10,
-          top_n_alt: 50, summary_auc: 0.7, summary_fdr: 0.05, leak_r: 0.2, null_seed: 4, check_tol: 1.0e-9,
-          # GSEA half: R fgsea vs ORA. Benchmark LVs are drawn from the run LVs (not the 16 Z_4reps LVs of the
-          # pilot). rankings as in scripts/consensus_eval/fgsea.R; locked_rankings also run on fgsea 1.32.2
-          # (clamp-analyses) on the null and pair LVs only, as a version check. seed_reps: repeats of the n_seed LVs.
-          gsea: {n_pairs: 500, n_null: 500, n_planted: 200, strengths: [0.1, 0.2, 0.4], planted_size: [30, 300],
-                 n_hub: 100, n_seed: 100, seed: 5, top_n: 185, rankings: [raw_p1, log1p_p1, rank0],
-                 locked_rankings: [raw_p1, log1p_p1, rank0], seed_reps: [2, 3, 4, 5], ora_top: [185, 50],
-                 run_seed: 6, threads: 16,
-                 shortlist: [cl_c050_m4_r015, cl_c050_m6_r025, hier_complete_c070_f04_r015_median,
-                             hier_complete_c060_f05_r015_median, hier_average_c070_f04_r015_median,
-                             hier_average_c060_f05_r015_median, topj_complete_j020_f05_r015_median,
-                             topj_average_j030_f04_r015_median, topj_average_j020_f04_r015_median],
-                 shortlist_rankings: [raw_p1, log1p_p1, rank0]}}
+          top_n_alt: 50, summary_auc: 0.7, summary_fdr: 0.05, leak_r: 0.2, null_seed: 4, check_tol: 1.0e-9}
     headline: [n_lvs, median_overlap_to_consensus, frac_redundant_c0.5, recall_c0.9, recall_multi_c0.9,
                sh_share_c0.9_all, sh_share_c0.9_multi, sh_jshare_j0.25_all, sh_jshare_j0.25_multi,
                loro_recovery_c0.9_all, loro_recovery_j0.25_all,
@@ -94,4 +82,3 @@ consensus_eval:
     eval: {mem_mb: 16000, runtime: 60, threads: 4}
     check: {mem_mb: 4000, runtime: 30}     # zcache/reproduction checks and the report (peak ~2 GB)
     bio: {mem_mb: 16000, runtime: 60}
-    gsea: {mem_mb: 32000, runtime: 600, threads: 16}
