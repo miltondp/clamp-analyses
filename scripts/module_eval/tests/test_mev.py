@@ -19,12 +19,11 @@ class AdapterTests(unittest.TestCase):
         np.testing.assert_array_equal(O[:, 0], -x)
         np.testing.assert_array_equal(O[:, 1], -x)
 
-    def test_z_pos_and_z_both(self):
+    def test_z_pos(self):
         genes = np.array(list("abcde"))
         x = np.array([3.0, -3.0, 0.0, 0.5, 0.0])  # std = 1.9
         X = x[:, None]
         self.assertEqual(mev.z_pos(X, 1.0, genes), [["a"]])
-        self.assertEqual(mev.z_both(X, 1.0, genes), [["a", "b"]])
         self.assertEqual(mev.z_pos(X, 2.0, genes), [[]])
 
 

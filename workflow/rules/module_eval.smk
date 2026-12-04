@@ -6,16 +6,19 @@ MEV = config["module_eval"]
 MEV_FW = MEV["framework_dir"]
 MEV_ROOT = MEV["root"]
 MEV_RES = MEV["resources"]
-MEV_SEED = MEV["seeds"][0]
 MEV_SCRIPT = ancient("scripts/module_eval/run.py")
 MEV_LIB = ancient("scripts/module_eval/mev.py")
 MEV_FIT_DIR = f"{MEV_ROOT}/fits/{{ds}}/{{method}}/k{{k}}_s{{seed}}"
 PB = "scripts/pseudobulk"
 
 
+def mev_k_file(wc, output):
+    return f"{os.path.dirname(output.z)}/k.csv"
+
+
 def mev_fit_cmd(wc, input, output, threads):
     out = os.path.dirname(output.z)
-    k = f"{out}/k.csv"
+    k = mev_k_file(wc, output)
     if wc.method == "CLAMPbase":
         return f"Rscript {PB}/clamp.R --norm {input.norm} --k {k} --base-dir {out} --full-dir {out} --model base --seed {wc.seed}"
     if wc.method in ("PCA", "ICA", "NMF"):
@@ -60,10 +63,11 @@ rule mev_fit:
     threads: lambda wc: MEV["threads"].get(wc.method, MEV["threads"]["default"])
     resources: **MEV_RES["fit"]
     params:
-        cmd=lambda wc, input, output, threads: mev_fit_cmd(wc, input, output, threads),
+        k_file=mev_k_file,
+        cmd=mev_fit_cmd,
     conda: "clamp-analyses"
     shell:
-        "mkdir -p $(dirname {output.z}) && printf 'k\\n{wildcards.k}\\n' > $(dirname {output.z})/k.csv && "
+        "printf 'k\\n{wildcards.k}\\n' > {params.k_file} && "
         "OMP_NUM_THREADS={threads} MKL_NUM_THREADS={threads} OPENBLAS_NUM_THREADS={threads} "
         "{params.cmd} > {log} 2>&1"
 
@@ -96,7 +100,7 @@ rule mev_score:
     output:
         f"{MEV_FIT_DIR}/scores.csv",
     params:
-        z_both=lambda wc: "--z-both" if wc.method.startswith("ICA") else "",
+        z_both=lambda wc: "--z-both" if wc.method in MEV["z_both_methods"] else "",
         cutoffs=" ".join(map(str, MEV["cutoffs"])),
         null_seed=MEV["null_seed"],
     resources: **MEV_RES["score"]
@@ -123,8 +127,8 @@ rule mev_published_check:
 
 rule mev_summary:
     input:
-        scores=expand(f"{MEV_ROOT}/fits/{{ds}}/{{method}}/k{{k}}_s{MEV_SEED}/scores.csv",
-                      ds=MEV["datasets"], method=MEV["methods"] + MEV["reference_methods"], k=MEV["k_grid"]),
+        scores=expand(f"{MEV_ROOT}/fits/{{ds}}/{{method}}/k{{k}}_s{{seed}}/scores.csv", ds=MEV["datasets"],
+                      method=MEV["methods"] + MEV["reference_methods"], k=MEV["k_grid"], seed=MEV["seeds"]),
         check=rules.mev_published_check.output,
         script=MEV_SCRIPT,
         lib=MEV_LIB,

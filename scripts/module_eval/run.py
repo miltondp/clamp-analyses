@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-import mev  # noqa: E402  (same directory as this script)
+import mev  # same directory as this script
 
 PUBLISHED = {"training": 13.631, "test": 13.040}  # ica_zscore, synthetic datasets (results/{training,test}scores_.tsv)
 
@@ -18,15 +18,29 @@ def dataset_conf(fw, ds):
     return json.load(open(Path(fw) / "conf/datasets" / f"{ds}.json"))
 
 
+def read_expression(fw, ds, **kw):
+    """The dataset's E.tsv (samples x genes)."""
+    return pd.read_csv(Path(fw) / dataset_conf(fw, ds)["expression"], sep="\t", index_col=0, **kw)
+
+
+def add_dataset_args(ap):
+    ap.add_argument("--framework", required=True)
+    ap.add_argument("--dataset", required=True)
+
+
+def framework_lib(fw):
+    """Put the framework's lib/ (and its Cython modules) on sys.path."""
+    sys.path.insert(0, str(Path(fw).resolve() / "lib"))
+
+
 def inputs_main(args):
     """E.tsv (samples x genes) -> cpm_filt.csv (E, genes x samples) and norm.csv (per-gene z-score, sd ddof 1)."""
     ap = argparse.ArgumentParser(prog="run.py inputs")
-    ap.add_argument("--framework", required=True)
-    ap.add_argument("--dataset", required=True)
+    add_dataset_args(ap)
     ap.add_argument("--out-norm", required=True)
     ap.add_argument("--out-cpm", required=True)
     a = ap.parse_args(args)
-    E = pd.read_csv(Path(a.framework) / dataset_conf(a.framework, a.dataset)["expression"], sep="\t", index_col=0).T
+    E = read_expression(a.framework, a.dataset).T
     assert E.notna().all().all() and (E.values >= 0).all(), "E must be finite and non-negative"
     sd = E.std(axis=1, ddof=1)
     assert (sd > 0).all(), f"{(sd == 0).sum()} constant genes"
@@ -35,26 +49,18 @@ def inputs_main(args):
     print(f"{a.dataset}: {E.shape[0]} genes x {E.shape[1]} samples")
 
 
-def load_framework(fw):
-    sys.path.insert(0, str(Path(fw).resolve() / "lib"))
-    global Modules, modevalscorer, test_enrichment, cal_faucodds
-    from modulecontainers import Modules
-    from modulescomparison import modevalscorer, test_enrichment, cal_faucodds
-
-
 def ica_paper_main(args):
     """The paper's ICA (framework clustering._ica_fastica: sklearn FastICA defaults on standardized E, genes as
     observations); the sources (genes x K) are the loadings."""
     ap = argparse.ArgumentParser(prog="run.py ica-paper")
-    ap.add_argument("--framework", required=True)
-    ap.add_argument("--dataset", required=True)
+    add_dataset_args(ap)
     ap.add_argument("--k", type=int, required=True)
     ap.add_argument("--seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(args)
-    sys.path.insert(0, str(Path(a.framework).resolve() / "lib"))
+    framework_lib(a.framework)
     from clustering import _ica_fastica
-    E = pd.read_csv(Path(a.framework) / dataset_conf(a.framework, a.dataset)["expression"], sep="\t", index_col=0)
+    E = read_expression(a.framework, a.dataset)
     S = _ica_fastica(E, a.k, a.seed)
     pd.DataFrame(S, index=E.columns, columns=[f"IC{i + 1}" for i in range(S.shape[1])]).to_csv(a.out)
 
@@ -63,18 +69,20 @@ def score_main(args):
     """Score one fit's Z (genes x LVs): sign-oriented positive z rule over the cutoff grid (plus the native
     both-tails rule if --z-both), for every known-module definition; the same for one gene-shuffled copy (null)."""
     ap = argparse.ArgumentParser(prog="run.py score")
-    ap.add_argument("--framework", required=True)
-    ap.add_argument("--dataset", required=True)
+    add_dataset_args(ap)
     ap.add_argument("--z", required=True)
     ap.add_argument("--cutoffs", type=float, nargs="+", required=True)
     ap.add_argument("--z-both", action="store_true")
     ap.add_argument("--null-seed", type=int, required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(args)
-    load_framework(a.framework)
+    framework_lib(a.framework)
+    from clustering import _ica_zscore
+    from modulecontainers import Modules
+    from modulescomparison import modevalscorer, test_enrichment, cal_faucodds
     fw = Path(a.framework)
     conf = dataset_conf(fw, a.dataset)
-    genes = np.array(pd.read_csv(fw / conf["expression"], sep="\t", index_col=0, nrows=1).columns)
+    genes = np.array(read_expression(fw, a.dataset, nrows=1).columns)
     Z = pd.read_csv(a.z, index_col=0)
     assert set(Z.index) == set(genes), "Z genes differ from the dataset genes"
     X = Z.loc[genes].to_numpy(dtype=float)
@@ -86,25 +94,26 @@ def score_main(args):
         for km, p in defs.items():
             mods = Modules(json.load(open(fw / p)))
             bl = {n: g.loc[(n, regnet, km)].to_dict() for n, g in base.groupby(level="baseline_name")}
-            member = pd.DataFrame({i: pd.Series(1, index=list(m)) for i, m in enumerate(mods)}).reindex(genes)
-            known[km] = (regnet, mods, bl, member.fillna(0).astype(int))
+            known[km] = (regnet, mods, bl, mods.cal_membership(G=genes))
 
     perm = np.random.default_rng(a.null_seed).permutation(len(genes))
-    rules = [("z_pos", mev.orient(X))] + ([("z_both", X)] if a.z_both else [])
+    E_cols = pd.DataFrame(columns=genes)  # _ica_zscore only reads E.columns
+    rules = [("z_pos", mev.orient(X), lambda M, c: mev.z_pos(M, c, genes))]
+    if a.z_both:  # the paper's ica_zscore rule (both tails), with the framework's own code
+        rules.append(("z_both", X, lambda M, c: _ica_zscore(E_cols, M, c)))
     rows = []
     for null in (False, True):
-        for rule, M in rules:
+        for rule, M, extract in rules:
             M = M[perm] if null else M
             for c in a.cutoffs:
-                mods = (mev.z_pos if rule == "z_pos" else mev.z_both)(M, c, genes)
+                mods = extract(M, c)
                 sizes = np.array([len(m) for m in mods])
                 mods = Modules([m for m in mods if m])
+                m5 = mods.filter_size(5)
                 for km, (regnet, kmods, bl, member) in known.items():
                     f1 = modevalscorer(mods, kmods, bl)["F1rprr_permuted"]
-                    m5 = mods.filter_size(5)
-                    if len(m5):
+                    if len(m5):  # F-aucodds as in the framework's modenrichevalscorer (no BHI)
                         _, q, odds = test_enrichment(m5, member)
-                        odds = odds.copy()
                         odds.values[(q > 0.1).values] = 0
                         fa = cal_faucodds(odds)
                     else:
@@ -124,9 +133,9 @@ def published_check_main(args):
     a = ap.parse_args(args)
     fw = Path(a.framework)
     p = pd.read_csv(fw / "results/modeval_knownmodules/paramexplo/ica_zscore.tsv", sep="\t")
-    settings = {s["settingid"]: json.load(open(fw / s["method_location"]))["params"]
-                for s in json.load(open(fw / "conf/settings/paramexplo/ica_zscore.json"))}
-    p["dataset"] = p.settingid.str.rsplit("_", n=1).str[0]
+    conf = json.load(open(fw / "conf/settings/paramexplo/ica_zscore.json"))
+    settings = {s["settingid"]: json.load(open(fw / s["method_location"]))["params"] for s in conf}
+    p["dataset"] = p.settingid.map({s["settingid"]: s["dataset_name"] for s in conf})
     p = p[p.dataset.isin(a.datasets)].copy()
     p["K"] = p.settingid.map(lambda s: settings[s]["k"])
     p["cutoff"] = p.settingid.map(lambda s: settings[s]["stdcutoff"])
@@ -162,19 +171,18 @@ def summary_main(args):
     pairs, summ = [], []
     for metric in ("f1rprr", "faucodds"):
         pr = mev.train_test(s[["method", "dataset", "regnet", "knownmodules", "K", "cutoff", metric, "n_mod5"]],
-                            params=["K", "cutoff"], score=metric)
-        pairs.append(pr.rename(columns={metric: "score"}).assign(metric=metric))
-        w = mev.weighted(pr, score=metric)
+                            params=["K", "cutoff"], score=metric).rename(columns={metric: "score"})
+        pairs.append(pr.assign(metric=metric))
+        w = mev.weighted(pr)
         med = pr.groupby(["method", "split"], sort=False)[["K", "cutoff", "n_mod5"]].median().add_prefix("median_")
         summ.append(w.set_index(["method", "split"]).join(med).reset_index().assign(metric=metric))
     pd.concat(pairs).to_csv(a.out_pairs, index=False)
-    out = pd.concat(summ)
-    out = out.assign(score=out.f1rprr.fillna(out.faucodds)).drop(columns=["f1rprr", "faucodds"])
-    out = out.pivot_table(index="method", columns=["metric", "split"],
+    out = pd.concat(summ).pivot_table(index="method", columns=["metric", "split"],
                           values=["score", "median_K", "median_cutoff", "median_n_mod5"])
     out.columns = ["_".join(c) for c in out.columns]
-    out.sort_values("score_f1rprr_test", ascending=False).to_csv(a.out_summary)
-    print(out.sort_values("score_f1rprr_test", ascending=False).round(3).to_string())
+    out = out.sort_values("score_f1rprr_test", ascending=False)
+    out.to_csv(a.out_summary)
+    print(out.round(3).to_string())
 
 
 if __name__ == "__main__":

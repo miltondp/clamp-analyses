@@ -17,11 +17,6 @@ def z_pos(X, cutoff, genes):
     return [list(genes[x > x.std() * cutoff]) for x in X.T]
 
 
-def z_both(X, cutoff, genes):
-    """The paper's ica_zscore rule: both tails in one module (published reference only)."""
-    return [list(genes[(x < -x.std() * cutoff) | (x > x.std() * cutoff)]) for x in X.T]
-
-
 def module_group(knownmodules):
     """Known-module definition group used for the paper's weights: minimal, strict, or interconnected (ap/mcl/tc)."""
     return knownmodules if knownmodules in ("minimal", "strict") else "interconnected"
@@ -57,12 +52,12 @@ def train_test(scores, params, score):
     return pd.DataFrame(out)
 
 
-def weighted(pairs, score="score"):
+def weighted(pairs):
     """Weighted mean per method and split: each module-definition group gets 1/3, split evenly within it
     (the paper's add_weights, over the pairs of one split)."""
     rows = []
     for (method, split), g in pairs.groupby(["method", "split"], sort=False):
         grp = g["knownmodules"].map(module_group)
         w = 1 / grp.map(grp.value_counts()) / grp.nunique()
-        rows.append({"method": method, "split": split, score: float(np.average(g[score], weights=w))})
+        rows.append({"method": method, "split": split, "score": float(np.average(g["score"], weights=w))})
     return pd.DataFrame(rows)
