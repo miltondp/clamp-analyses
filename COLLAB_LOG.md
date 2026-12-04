@@ -20,3 +20,8 @@ Entry format:
 - Context: Claude proposed putting the rules in `~/.claude/CLAUDE.md`, and Milton first agreed.
 - Feedback: changed plan. Test in this repo's CLAUDE.md first, and migrate only if it works.
 - Lesson: new ways of working start as a local trial, with this log as the evidence.
+
+## 2026-12-02: Recap labels in reports
+- Context: the 3.4a report said "Gate 2" without saying what it was.
+- Feedback: "I don't remember what that means now." Milton often comes back after a few days. Also: the reports are much better since the "How we work" rules ("I'm liking a lot your reports now").
+- Lesson: when a report names a concept not mentioned recently (a gate, a step number, a metric, a set name), add a short description in parentheses, e.g. "gate 2 (CLAMPbase K100 matches the 3.2 score)". Keep the current report structure.
