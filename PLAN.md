@@ -6,7 +6,7 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
 
 1. Read this file. Find the first unchecked box in **Status**, and read the **Log**.
 2. Read **Key facts** before touching rules, configs or `cluster_metalv.py`.
-3. Run `snakemake --profile workflow/profiles/local --dry-run <target>` before any real run. The dry run must list only `cev_*` jobs: no CLAMP fits, no `technical_noise_*`, no `crispercas_*`.
+3. Run `snakemake --profile workflow/profiles/local --dry-run <target>` before any real run. The dry run must list only the current area's jobs (`cev_*` in Phase 2, `mev_*` in Phase 3): no unplanned CLAMP fits, no `technical_noise_*`, no `crispercas_*`.
 4. When a step is done, tick its box and add a dated line to the **Log**.
 5. Working style:
    - Follow "How we work" in CLAUDE.md: a plan for each step (idea, minimal experiment, kill criterion) before implementing it, short reports, and Log entries of 3–5 lines. Existing Log entries stay as they are.
@@ -65,6 +65,8 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
   - Parameters: the paper's training/test protocol over a K x cutoff grid for every method (K is the biggest lever: CLAMPbase K 22 scored 6.5 vs 11.8 at K 100).
   - Duplication: both metrics reward duplicate modules (3.2), so the 3.5 plan fixes a correction (deduplicate modules or match module counts) before consensus is compared with single runs.
 - [ ] 3.4 Single runs: every manuscript method, one seed (the first of the 3.5 seeds, so 3.5 only adds the rest), on the chosen datasets; scores per dataset and module definition. Prior-informed methods: no leakage check (user, 2026-12-02); instead compare how well each uses its prior, i.e. prior-informed vs its prior-free counterpart (CLAMPfull vs CLAMPbase, ...): a well-used prior should recover more. Snakemake area `module_eval`, rule prefix `mev_`, config `workflow/config/module_eval.yaml` (CLAUDE.md "New analysis").
+  - [x] 3.4a Prior-free methods (CLAMPbase, PCA, ICA, NMF, Flashier, CoGAPS) on the 2 synthetic datasets, K {25, 50, 100, 200, 300} x z cutoff 0.5–7, seed 0 (`module_evaluation` target; `output/module_eval/report/summary.csv`).
+  - [ ] 3.4b Real datasets, every method, plus the prior-informed vs prior-free comparison (plan first). Both ICA orientations are reported (`ICA` = manuscript, `ICA_paper` = the paper's); changing the manuscript ICA is a future item ("Improvements to the CLAMP manuscript").
 - [ ] 3.5 With consensus: several seeds per stochastic method, combined with the Phase 2 builders (the 2.3 shortlist settings, hier and topj) and scored the same way. Compare against the same method's single runs (median and spread over seeds) at matched module count. PCA is deterministic, so it gets no consensus. Decision rule fixed in the 3.5 plan.
 - [ ] 3.6 Notebook: per-method results and consensus vs single runs.
 
@@ -92,6 +94,12 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
 
 1. **Harder synthetic data.** Use the authors' generator setup (GeneNetWeaver, multifactorial perturbations) to make a series of increasingly hard datasets (e.g. more noise, fewer samples, more module overlap, weaker regulation) and test the methods at each level. The paper already varies noise and sample number for its own methods (its Fig. 4 and noise analysis), a starting point.
 2. **Human Perturb-seq benchmarks.** Blood cell types, liver cell types, K562, etc., with known perturbations as ground truth. Before starting, read the existing Perturb-seq worktrees: the abandoned benchmark (reasons in its PLAN.md, last Log entry) and the CD4 T plan (`clamp-analyses-perturbseq-cd4t`).
+
+## Improvements to the CLAMP manuscript (future)
+
+Found during Phase 3; none is changed in this branch.
+1. **ICA orientation.** `pca_nmf_ica.py` fits FastICA with samples as observations and uses `mixing_` as gene loadings; the Saelens paper treats genes as observations and uses the sources (genes x K) as loadings. On the synthetic benchmark: test F1rprr 5.7 vs 13.2 (3.4a). The paper orientation still gives sample scores (its mixing matrix, samples x K, the analogue of CLAMP's B). Before switching, check that those sample scores capture cell-type proportions as well in the pseudobulk evaluation (the manuscript's focus, probably why it used the sample orientation).
+2. **Initialization across methods.** CLAMPbase and NMF (`init="nndsvd"`) both start from a seeded randomized SVD; PCA also uses it; ICA and CoGAPS start randomly. Scratch test 2026-12-03 (Log) found random starts change neither CLAMPbase's nor NMF's results much on synthetic data; revisit only if consensus needs more seed diversity on real data.
 
 ## Log
 
@@ -249,6 +257,17 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
   - **Both metrics reward duplication:** +100 copies of the best module raise CLAMPbase K100 top-1% from 8.57 to 9.63 (F1rprr) and 0.731 to 0.776 (F-aucodds). This matters for 3.5 (consensus removes duplicates).
   - Metrics disagree on order (F1rprr: ICA > CLAMPbase; F-aucodds: CLAMPbase >= ICA, but it spans only 0.73–0.77 across all models with K >= 68); flagged for 3.3. CLAMPbase passes the null by far: go to 3.3.
 - 2026-12-02: Step 3.3 decided (user, as recommended): build, with the settings listed under 3.3 in Status. Next: 3.4 (present a plan first).
+- 2026-12-02: Step 3.4a done. New area `module_eval` (`scripts/module_eval/{run.py,mev.py}`, 4 tests; `workflow/rules/module_eval.smk`, rules `mev_*`; target `module_evaluation`): fits reuse `scripts/pseudobulk/` unchanged. 117 jobs, about 2 h wall (CoGAPS 12–81 min per fit; the others under 2 min). Gates: published ICA training/test reproduced (13.631 / 13.040); every gene-shuffled null <= 0.91; CLAMPbase K100 12.01 vs 11.81 in 3.2, because `clamp.R` passes no `rseed` (deterministic SVD start; equals the pipeline Z to 2e-12), so CLAMPbase seeds differ only through `rsvd` (seed 5 vs 0: median best |cor| per LV 0.98).
+  - Test F1rprr (training) / F-aucodds test: Flashier 13.3 (13.6) / 0.81; CLAMPbase 11.2 (12.9) / 0.81; NMF 10.0 (11.3) / 0.80; CoGAPS 8.3 (9.0) / 0.71; PCA 7.3 (7.7) / 0.68; ICA 5.7 (6.3) / 0.66. Published: ica_zscore 13.04, agglom 12.34. Chosen K is 100 for all but ICA (50); Flashier stops at 134–147 factors.
+  - **Manuscript ICA is gene-mixing, not gene-source:** `pca_nmf_ica.py` fits FastICA on samples x genes and uses `mixing_` as gene loadings. Scratch check (E. coli, K100, same FastICA settings, genes as observations): 13.4 (z_both) / 12.2 (z_pos) vs 4.4 / 4.6 for the manuscript orientation. Not changed; the user decides (affects the manuscript's ICA too).
+  - Also noted, not changed: pseudobulk `cogaps.R` applies `log1p` to already-log2 `cpm_filt.csv` (no effect here: synthetic E is linear).
+- 2026-12-02: 3.4a review (user). Added `ICA_paper` (reference method: the framework's own `_ica_fastica`, sources as loadings; rule `mev_fit_paper`). Its E. coli K100 seed 0 equals 3.1/3.2 (13.755). Test F1rprr: ICA_paper 13.2 (z_both) / 12.7 (z_pos), next to Flashier 13.3; manuscript ICA stays at 5.7. Both reported from now on.
+  - CLAMPbase seeds (user asked to check `lib/CLAMP`): the seed is meant to act through `set.seed()` before the randomized SVD, which is what `clamp.R` and the ARCHS4 runs do (`rseed` only shuffles B's SVD start; the GTEx seed script also passes it). On these 1.5k x 1.5k matrices `rsvd` is nearly exact (top-100 singular values differ < 0.1% between seeds), so seeds 0–4 give pairwise median best |cor| per LV 0.98 (svd seed only) / 0.96 (plus `rseed`). Input for the 3.5 plan: CLAMPbase consensus over seeds has little diversity to work with here.
+- 2026-12-03: Init test (user idea: random starts if seeds give too little diversity). Scratch, E. coli K100, seeds 0-4, scored with `run.py score`; seed 0 of each default init equals the pipeline Z exactly. Similarity = median best |cor| per LV between seed pairs; score = E. coli F1rprr, best cutoff per definition, paper weights.
+  - CLAMPbase SVD init vs random-normal B: similarity 0.98 vs 0.96, score 12.02 vs 12.08 (ranges 11.96-12.28 / 11.75-12.18). NMF nndsvd vs random: similarity 0.79 vs 0.82, score 9.98 vs 10.22. Nulls <= 0.71.
+  - Reading: CLAMPbase reaches nearly the same solution from any start (stable, not an init artifact); NMF already varies across seeds with nndsvd. Random init buys no diversity for either: keep the manuscript inits. For 3.5: seed consensus can only help where seeds differ (NMF, ICA, CoGAPS); for CLAMPbase, diversity would have to come from data resampling instead.
+- 2026-12-03: CoGAPS double-log check (user). Correction to the 3.4a note: synthetic E is in [0, 1], where log1p is mildly concave (slope 1 to 0.5), not an identity. Scratch, E. coli K100: rerun of the pipeline fit is exact; similarity log1p vs none 0.63, seed 0 vs seed 1 with log1p 0.59; score log1p 7.92 / 7.92 / 8.15 (pipeline, seed 0, seed 1) vs none 8.82 (seed 0). The log1p effect is within seed variation for the loadings; the +0.8 score is one seed, not conclusive.
+- 2026-12-03: Retraction: there is no double log in the manuscript CoGAPS. Pseudobulk `cpm_filt.csv` is linear CPM (`preprocess.R`: `prepare_linear_cpm` with `--input-scale cpm`, then `preprocessCLAMP`, which only filters genes), so `cogaps.R` fits log1p(CPM), a single log. The earlier "already log2(CPM+1)" notes were wrong; the manuscript item was removed. In this benchmark CoGAPS gets log1p(E) of the linear [0, 1] synthetic E (above).
 
 ---
 
