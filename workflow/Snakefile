@@ -110,7 +110,7 @@ rule all:
 # Saelens et al. 2018 module-detection benchmark (PLAN.md Phase 3). Not part of `all`.
 rule module_evaluation:
     input:
-        rules.module_eval_synthetic.input,
+        rules.module_eval_report.input,
 
 # Consensus-LV evaluation (PLAN.md). Not part of `all`: it depends on external .rds fits.
 rule consensus_evaluation:

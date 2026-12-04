@@ -1,6 +1,6 @@
 #!/usr/bin/env python
-"""Saelens et al. 2018 module-detection benchmark CLI (PLAN.md Phase 3). Subcommands: inputs, ica-paper, score,
-published-check, summary. All but inputs need the module-eval env (framework code and Cython modules)."""
+"""Saelens et al. 2018 module-detection benchmark CLI (PLAN.md Phase 3). Subcommands: inputs, prior, ica-paper, score,
+published-check, summary. All but inputs need the module-eval env (framework code, Cython modules, old pickles)."""
 import argparse
 import json
 import sys
@@ -11,7 +11,7 @@ import pandas as pd
 
 import mev  # same directory as this script
 
-PUBLISHED = {"training": 13.631, "test": 13.040}  # ica_zscore, synthetic datasets (results/{training,test}scores_.tsv)
+PUBLISHED_PARAMS = {"ica_zscore": ["k", "stdcutoff"], "agglom": ["k", "linkage", "simdist_function"]}  # methodparamsoi
 
 
 def dataset_conf(fw, ds):
@@ -41,12 +41,35 @@ def inputs_main(args):
     ap.add_argument("--out-cpm", required=True)
     a = ap.parse_args(args)
     E = read_expression(a.framework, a.dataset).T
-    assert E.notna().all().all() and (E.values >= 0).all(), "E must be finite and non-negative"
+    assert np.isfinite(E.values).all(), "E must be finite"  # CoGAPS needs E >= 0: see module_eval.skip
     sd = E.std(axis=1, ddof=1)
     assert (sd > 0).all(), f"{(sd == 0).sum()} constant genes"
     E.to_csv(a.out_cpm)
     E.sub(E.mean(axis=1), axis=0).div(sd, axis=0).to_csv(a.out_norm)
     print(f"{a.dataset}: {E.shape[0]} genes x {E.shape[1]} samples")
+
+
+def prior_main(args):
+    """The framework's gene sets for a dataset (gsets/{source}.pkl, genes x terms) as a gmt, a gene-shuffled copy
+    (term sizes kept, gene labels permuted), and the terms as a membership matrix (genes x terms, terms covering
+    < half the genes) that the z rule at cutoff 0.5 turns back into the terms themselves (reference "prior as modules")."""
+    ap = argparse.ArgumentParser(prog="run.py prior")
+    add_dataset_args(ap)
+    ap.add_argument("--source", required=True)
+    ap.add_argument("--shuffle-seed", type=int, required=True)
+    ap.add_argument("--out-gmt", required=True)
+    ap.add_argument("--out-shuf", required=True)
+    ap.add_argument("--out-z", required=True)
+    a = ap.parse_args(args)
+    gs = pd.read_pickle(Path(a.framework) / f"data/{a.dataset}/gsets/{a.source}.pkl").astype(bool)
+    assert set(gs.index) == set(read_expression(a.framework, a.dataset, nrows=1).columns), "prior genes differ"
+    shuf = gs.set_axis(np.random.default_rng(a.shuffle_seed).permutation(gs.index.to_numpy()), axis=0)
+    for m, out in ((gs, a.out_gmt), (shuf, a.out_shuf)):
+        with open(out, "w") as f:
+            for t in m.columns:
+                f.write("\t".join([str(t).replace(":", "_"), "na", *m.index[m[t].to_numpy()]]) + "\n")
+    gs.loc[:, gs.mean() < 0.5].astype(float).to_csv(a.out_z)
+    print(f"{a.dataset} {a.source}: {gs.shape[1]} terms, median size {int(gs.sum().median())}")
 
 
 def ica_paper_main(args):
@@ -94,7 +117,7 @@ def score_main(args):
         for km, p in defs.items():
             mods = Modules(json.load(open(fw / p)))
             bl = {n: g.loc[(n, regnet, km)].to_dict() for n, g in base.groupby(level="baseline_name")}
-            known[km] = (regnet, mods, bl, mods.cal_membership(G=genes))
+            known[(regnet, km)] = (mods, bl, mods.cal_membership(G=genes))
 
     perm = np.random.default_rng(a.null_seed).permutation(len(genes))
     E_cols = pd.DataFrame(columns=genes)  # _ica_zscore only reads E.columns
@@ -110,7 +133,7 @@ def score_main(args):
                 sizes = np.array([len(m) for m in mods])
                 mods = Modules([m for m in mods if m])
                 m5 = mods.filter_size(5)
-                for km, (regnet, kmods, bl, member) in known.items():
+                for (regnet, km), (kmods, bl, member) in known.items():
                     f1 = modevalscorer(mods, kmods, bl)["F1rprr_permuted"]
                     if len(m5):  # F-aucodds as in the framework's modenrichevalscorer (no BHI)
                         _, q, odds = test_enrichment(m5, member)
@@ -124,30 +147,52 @@ def score_main(args):
     pd.DataFrame(rows).to_csv(a.out, index=False)
 
 
+def published_scores(fw, method):
+    """The paper's per-setting scores for one method, in its notebook's row order: known modules (F1rprr_permuted;
+    synthetic, E. coli, yeast), then regulatory-circuit coverage (aucodds_permuted; human)."""
+    conf = json.load(open(fw / f"conf/settings/paramexplo/{method}.json"))
+    settings = {s["settingid"]: json.load(open(fw / s["method_location"]))["params"] for s in conf}
+    km = pd.read_csv(fw / f"results/modeval_knownmodules/paramexplo/{method}.tsv", sep="\t").rename(
+        columns={"regnet_name": "regnet", "knownmodules_name": "knownmodules", "F1rprr_permuted": "score"})
+    cov = pd.read_csv(fw / f"results/modeval_coverage/paramexplo/{method}.tsv", sep="\t").rename(
+        columns={"aucodds_permuted": "score"}).assign(regnet="regcircuit", knownmodules="regcircuit")
+    p = pd.concat([km, cov], ignore_index=True)
+    p["dataset"] = p.settingid.map({s["settingid"]: s["dataset_name"] for s in conf})
+    for q in PUBLISHED_PARAMS[method]:
+        p[q] = p.settingid.map(lambda s: settings[s][q])
+    return p.assign(method=method)[["method", "dataset", "regnet", "knownmodules", *PUBLISHED_PARAMS[method], "score"]]
+
+
 def published_check_main(args):
-    """Gate: our train_test + weighted on the published ica_zscore per-setting scores give the paper's numbers."""
+    """Gate: our train_test + weighted on the paper's per-setting scores give its training/test scores per class
+    (results/{training,test}scores_.tsv). Then the same on the datasets we run (--restrict), as our reference."""
     ap = argparse.ArgumentParser(prog="run.py published-check")
     ap.add_argument("--framework", required=True)
-    ap.add_argument("--datasets", nargs="+", required=True)
+    ap.add_argument("--restrict", nargs="+", required=True)
     ap.add_argument("--out", required=True)
     a = ap.parse_args(args)
     fw = Path(a.framework)
-    p = pd.read_csv(fw / "results/modeval_knownmodules/paramexplo/ica_zscore.tsv", sep="\t")
-    conf = json.load(open(fw / "conf/settings/paramexplo/ica_zscore.json"))
-    settings = {s["settingid"]: json.load(open(fw / s["method_location"]))["params"] for s in conf}
-    p["dataset"] = p.settingid.map({s["settingid"]: s["dataset_name"] for s in conf})
-    p = p[p.dataset.isin(a.datasets)].copy()
-    p["K"] = p.settingid.map(lambda s: settings[s]["k"])
-    p["cutoff"] = p.settingid.map(lambda s: settings[s]["stdcutoff"])
-    p = p.rename(columns={"regnet_name": "regnet", "knownmodules_name": "knownmodules", "F1rprr_permuted": "score"})
-    p["method"] = "ica_zscore"
-    pairs = mev.train_test(p[["method", "dataset", "regnet", "knownmodules", "K", "cutoff", "score"]],
-                           params=["K", "cutoff"], score="score")
-    got = mev.weighted(pairs).set_index("split")["score"]
-    lines = [f"{s}: ours {got[s]:.4f} published {PUBLISHED[s]:.3f}" for s in PUBLISHED]
-    Path(a.out).write_text("\n".join(lines) + "\n")
-    print("\n".join(lines))
-    assert all(abs(got[s] - PUBLISHED[s]) < 1e-3 for s in PUBLISHED), "published ica_zscore scores not reproduced"
+    ref = []
+    for split in ("training", "test"):
+        t = pd.read_csv(fw / f"results/{split}scores_.tsv", sep="\t")
+        t["class"] = t.datasetoi.map(mev.data_class)
+        ref.append(t.groupby(["method", "class"]).apply(lambda x: np.average(x.score, weights=x.weight))
+                   .rename("published").reset_index().assign(split=split))
+    ref = pd.concat(ref)
+    out = []
+    for method in PUBLISHED_PARAMS:
+        p = published_scores(fw, method)
+        for scope, sub in (("all", p), ("restricted", p[p.dataset.isin(a.restrict)])):
+            pairs = mev.train_test(sub, params=PUBLISHED_PARAMS[method], score="score")
+            out.append(mev.weighted(pairs).assign(scope=scope, n_pairs=lambda w: w.apply(
+                lambda r: ((pairs.split == r.split) & (pairs.dataset.map(mev.data_class) == r["class"])).sum(), axis=1)))
+    out = pd.concat(out).merge(ref, on=["method", "class", "split"], how="left")
+    out.loc[out.scope == "restricted", "published"] = np.nan
+    out.to_csv(a.out, index=False)
+    print(out.round(4).to_string(index=False))
+    full = out[out.scope == "all"]
+    assert full.published.notna().all() and len(full) == 2 * 3 * len(PUBLISHED_PARAMS), "missing published classes"
+    assert (full.score - full.published).abs().max() < 1e-3, "published training/test scores not reproduced"
 
 
 def summary_main(args):
@@ -158,6 +203,8 @@ def summary_main(args):
     ap.add_argument("--out-scores", required=True)
     ap.add_argument("--out-pairs", required=True)
     ap.add_argument("--out-summary", required=True)
+    ap.add_argument("--out-prior-gain", required=True)
+    ap.add_argument("--shuffled-suffix", required=True)
     a = ap.parse_args(args)
     parts = []
     for f in a.scores:
@@ -174,18 +221,33 @@ def summary_main(args):
                             params=["K", "cutoff"], score=metric).rename(columns={metric: "score"})
         pairs.append(pr.assign(metric=metric))
         w = mev.weighted(pr)
-        med = pr.groupby(["method", "split"], sort=False)[["K", "cutoff", "n_mod5"]].median().add_prefix("median_")
-        summ.append(w.set_index(["method", "split"]).join(med).reset_index().assign(metric=metric))
+        pr["class"] = pr.dataset.map(mev.data_class)
+        med = pr.groupby(["method", "split", "class"], sort=False)[["K", "cutoff", "n_mod5"]].median().add_prefix(
+            "median_")
+        summ.append(w.set_index(["method", "split", "class"]).join(med).reset_index().assign(metric=metric))
     pd.concat(pairs).to_csv(a.out_pairs, index=False)
-    out = pd.concat(summ).pivot_table(index="method", columns=["metric", "split"],
+    out = pd.concat(summ).pivot_table(index=["class", "method"], columns=["metric", "split"],
                           values=["score", "median_K", "median_cutoff", "median_n_mod5"])
     out.columns = ["_".join(c) for c in out.columns]
-    out = out.sort_values("score_f1rprr_test", ascending=False)
+    out = out.sort_values(["class", "score_f1rprr_test"], ascending=[True, False])
     out.to_csv(a.out_summary)
     print(out.round(3).to_string())
+    # prior gain: each prior method vs its shuffled-prior self, and CLAMPfull vs CLAMPbase
+    sc = out[[c for c in out.columns if c.startswith("score_")]]
+    pairs = [(m[: -len(a.shuffled_suffix)], m) for m in sc.index.get_level_values("method")
+             if m.endswith(a.shuffled_suffix) and not m.startswith("NULL ")] + [("CLAMPfull", "CLAMPbase")]
+    gain = []
+    for cls in sc.index.get_level_values("class").unique():
+        for m, ref in pairs:
+            if (cls, m) in sc.index and (cls, ref) in sc.index:
+                gain.append(pd.concat([sc.loc[(cls, m)] - sc.loc[(cls, ref)], sc.loc[(cls, m)].add_prefix("method_"),
+                                       sc.loc[(cls, ref)].add_prefix("ref_")]).rename((cls, m, ref)))
+    gain = pd.DataFrame(gain).rename_axis(["class", "method", "reference"])
+    gain.to_csv(a.out_prior_gain)
+    print(gain.filter(like="score_f1rprr").round(3).to_string())
 
 
 if __name__ == "__main__":
     cmd, rest = sys.argv[1], sys.argv[2:]
-    {"inputs": inputs_main, "ica-paper": ica_paper_main, "score": score_main, "published-check": published_check_main,
+    {"inputs": inputs_main, "prior": prior_main, "ica-paper": ica_paper_main, "score": score_main, "published-check": published_check_main,
      "summary": summary_main}[cmd](rest)

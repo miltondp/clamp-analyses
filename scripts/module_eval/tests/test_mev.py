@@ -62,5 +62,45 @@ class TrainTestTests(unittest.TestCase):
         self.assertEqual((pairs.split == "test").sum(), 0)
 
 
+    def test_regnets_of_one_organism_not_paired(self):
+        # yeast_x has two yeast regnets: each gets its own training row; they test only against ecoli_y.
+        recs = [dict(method="m", dataset=ds, regnet=rn, knownmodules="minimal", K=k + 1, score=s)
+                for ds, rn, v in (("yeast_x", "yeast_sisima", [1, 2]), ("yeast_x", "yeast_macisaac", [3, 1]),
+                                  ("ecoli_y", "ecoli_regulondb", [5, 0]))
+                for k, s in enumerate(v)]
+        pairs = mev.train_test(pd.DataFrame(recs), params=["K"], score="score")
+        tr = pairs[pairs.split == "training"].set_index("regnet")
+        self.assertEqual(len(tr), 3)
+        self.assertEqual(tr.loc["yeast_sisima", "score"], 2)
+        self.assertEqual(tr.loc["yeast_macisaac", "score"], 3)
+        te = pairs[pairs.split == "test"]
+        self.assertEqual(len(te), 4)  # 2 yeast regnets x ecoli, both directions
+        self.assertTrue((te.dataset != te.reference).all())
+        # ecoli at sisima's best (K 2) = 0 and at macisaac's best (K 1) = 5
+        self.assertEqual(sorted(te[te.dataset == "ecoli_y"].score), [0, 5])
+
+    def test_synthetic_and_real_not_paired(self):
+        recs = [dict(method="m", dataset=ds, regnet=rn, knownmodules="minimal", K=1, score=1.0)
+                for ds, rn in (("synth_ecoli", "ecoli_regulondb"), ("yeast_x", "yeast_macisaac"))]
+        pairs = mev.train_test(pd.DataFrame(recs), params=["K"], score="score")
+        self.assertEqual((pairs.split == "test").sum(), 0)
+
+    def test_human_pairs_across_definitions(self):
+        # human (regcircuit) tests against any ecoli/yeast definition; ecoli minimal vs yeast strict does not pair.
+        recs = [dict(method="m", dataset=ds, regnet=rn, knownmodules=km, K=1, score=1.0)
+                for ds, rn, km in (("human_g", "regcircuit", "regcircuit"), ("ecoli_y", "ecoli_regulondb", "minimal"),
+                                   ("yeast_x", "yeast_macisaac", "strict"))]
+        te = mev.train_test(pd.DataFrame(recs), params=["K"], score="score").query("split == 'test'")
+        self.assertEqual(sorted(zip(te.dataset, te.reference)),
+                         [("ecoli_y", "human_g"), ("human_g", "ecoli_y"), ("human_g", "yeast_x"), ("yeast_x", "human_g")])
+
+    def test_weights_per_organism(self):
+        # ecoli: 1 pair scoring 1; yeast: 2 pairs scoring 3. Each organism weighs the same: mean 2, not 7/3.
+        pairs = pd.DataFrame(dict(method="m", split="test", dataset=["ecoli_y", "yeast_x", "yeast_z"],
+                                  knownmodules="minimal", score=[1.0, 3.0, 3.0]))
+        w = mev.weighted(pairs)
+        self.assertAlmostEqual(w.score.iloc[0], 2.0)
+        self.assertEqual(w["class"].iloc[0], "ecoli_yeast")
+
 if __name__ == "__main__":
     unittest.main()

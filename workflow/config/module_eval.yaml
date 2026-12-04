@@ -9,7 +9,14 @@ module_eval:
   root: output/module_eval
   # Step 3.4a: synthetic datasets only; prior-informed methods need real gene names (step 3.4b).
   datasets: [synth_ecoli_regulondb, synth_yeast_macisaac]
-  methods: [CLAMPbase, PCA, ICA, NMF, Flashier, CoGAPS]
+  # Step 3.4b: real E. coli / yeast datasets with gene sets (gsets/go.pkl); human (regulatory-circuit scoring) is 3.4c.
+  real_datasets: [ecoli_colombos, ecoli_dream5, yeast_gpl2529, yeast_dream5]
+  methods: [CLAMPbase, PCA, ICA, NMF, Flashier, CoGAPS, GSSig]   # prior-free (GSSig: PCA + clustered loadings)
+  # Step 3.4b, real datasets only: prior-informed methods, each also fitted with a gene-shuffled prior (the null
+  # and its counterpart; CLAMPfull's other counterpart is CLAMPbase). Prior: the framework's gsets/{source}.pkl.
+  prior_methods: [CLAMPfull, PLIER, MOFA-FLEX]
+  prior: {source: go, shuffle_seed: 1, shuffled_suffix: "-shufGO"}
+  skip: {CoGAPS: [ecoli_colombos]}   # CoGAPS needs E >= 0; COLOMBOS E is log ratios
   # Reference: the paper's own ICA (genes as observations, sources = loadings). The manuscript ICA uses the
   # sample-side orientation (mixing_ as loadings); see PLAN.md Log 2026-12-02.
   reference_methods: [ICA_paper]
@@ -19,8 +26,9 @@ module_eval:
   cutoffs: [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0]
   seeds: [0]          # 3.4a: one seed; 3.5 adds more
   null_seed: 1        # gene permutation for the shuffled-null scores
-  # Manuscript hyperparameters reused from pseudobulk.yaml: flashier.backfit_maxiter, cogaps.n_iterations.
-  threads: {CoGAPS: 4, default: 1}
+  # Manuscript hyperparameters reused from pseudobulk.yaml: flashier.backfit_maxiter, cogaps.n_iterations,
+  # clamp.max_iter, mofa_flex.max_epochs.
+  threads: {CoGAPS: 4, MOFA-FLEX: 4, default: 1}
   resources:
     inputs: {mem_mb: 4000, runtime: 10}
     fit: {mem_mb: 8000, runtime: 1440}
