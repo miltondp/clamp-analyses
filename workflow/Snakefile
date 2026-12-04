@@ -12,6 +12,7 @@ configfile: "workflow/config/projections.yaml"
 configfile: "workflow/config/phenoplier.yaml"
 configfile: "workflow/config/consensus.yaml"
 configfile: "workflow/config/consensus_eval.yaml"
+configfile: "workflow/config/module_eval.yaml"
 
 REPO_ROOT = os.path.dirname(workflow.basedir)
 # CuPy otherwise writes to ~/.cupy, which can exceed server home quotas.
@@ -44,6 +45,7 @@ include: "rules/archs4_drug_diseases.smk"
 include: "rules/archs4_crispercas.smk"
 include: "rules/consensus.smk"
 include: "rules/consensus_eval.smk"
+include: "rules/module_eval.smk"
 include: "rules/projections.smk"
 include: "rules/panels.smk"
 
@@ -104,6 +106,11 @@ rule all:
         rules.benchmark.input,
         rules.archs4_biology.input,
         rules.publish_figures.output,
+
+# Saelens et al. 2018 module-detection benchmark (PLAN.md Phase 3). Not part of `all`.
+rule module_evaluation:
+    input:
+        rules.module_eval_synthetic.input,
 
 # Consensus-LV evaluation (PLAN.md). Not part of `all`: it depends on external .rds fits.
 rule consensus_evaluation:
