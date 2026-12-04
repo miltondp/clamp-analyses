@@ -101,6 +101,10 @@ Before designing this phase (user, 2026-12-04): read cNMF (Kotliar 2019) and CSI
    - (b) cNMF/CSI-GEP programs are NMF output, which may favour NMF-like methods. Start with simulated data that has planted identity and activity programs (Kotliar's simulator; CSI-GEP `simulations.py`). Then run OneK1K (`PBMC_1k1k`) with a non-NMF reference next to cNMF (marker programs per annotated cell type). *User: true, but try it anyway. NMF is among the best methods at the single-cell level, and the key difference is that it sees the single-cell data, so its programs should match what happens at the cellular level much better. Agrees: the simulators first.*
    - (c) cNMF's consensus step mirrors our metaLV builder, so this can also test Phase 4 consensus against ground truth.
    - Data and compute: the user will get the OneK1K h5ad (not on this machine yet); use CSI-GEP on the GPU for the real data (agreed).
+   - OneK1K sources (user, 2026-12-04; not checked yet):
+     - pico (ssh/rsync host `dbmila`): raw `/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/raw/PBMC_1k1k/PBMC_1k1k_raw.h5ad`; processed `/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/PBMC_1k1k/`.
+     - Local: `/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/zenodo/` (probably from https://zenodo.org/records/18910121).
+     - From Marc: https://zenodo.org/records/16649011.
 
 ## Improvements to the CLAMP manuscript (future)
 
