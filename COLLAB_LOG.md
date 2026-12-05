@@ -30,3 +30,8 @@ Entry format:
 - Context: in step 3.4b, the "does each prior method use its prior?" side question grew: a pilot, the full grid, then a 40-fit CLAMPfull option sweep, each report with new tables. The link to the branch goal (does consensus beat single runs?) was never restated.
 - Feedback: "you generate so many results that I get lost and I don't know anymore what we are doing and if it's worth keep doing."
 - Lesson: start each result report with one line placing it in the big picture (branch goal → phase → this step). When a step answers its question, stop and propose moving on; before opening a follow-up off a side question, say that it is a side question and what it would add to the main one.
+
+## 2026-12-05: Analyze the input data first
+- Context: Phases 2–3 evaluated consensus sets and benchmark scores without a quality check of the input LVs (the CLAMP fits). Single-gene LVs (e.g. a WNT11-only LV) were known as a metric stratum, but never checked as an input problem for clustering.
+- Feedback: "we have to remember to always analyze the input data, do quality assessment of it, etc." A quarter of the Z_4reps consensus LVs are single-gene, and their members cluster only through the top gene.
+- Lesson: before building on any input (fits, datasets, gene sets), run a quick QC of it (distributions, degenerate cases, a few examples checked by eye) and report it; also added to PLAN.md "How to resume".
