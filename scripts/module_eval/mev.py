@@ -43,14 +43,17 @@ def train_test(scores, params, score):
     keys = ["method", "dataset", "regnet", "knownmodules"]
     groups = {k: g for k, g in scores.groupby(keys, sort=False)}
     for (method, ds, rn, km), g_oi in groups.items():
+        org = organism(ds)
         for (m2, ds_or, rn_or, km2), g_or in groups.items():
             if m2 != method:
                 continue
+            org_or = organism(ds_or)
+            cross_synth = (org == "synth") != (org_or == "synth")
+            same_net_organism = organism(rn) == organism(rn_or)
+            km_mismatch = km2 != km and (org == "human") == (org_or == "human")
             if (ds_or, rn_or, km2) == (ds, rn, km):
                 split = "training"
-            elif ((organism(ds) == "synth") != (organism(ds_or) == "synth")
-                  or rn.split("_")[0] == rn_or.split("_")[0]
-                  or (km2 != km and (organism(ds) == "human") == (organism(ds_or) == "human"))):
+            elif cross_synth or same_net_organism or km_mismatch:
                 continue
             else:
                 split = "test"

@@ -184,8 +184,9 @@ def published_check_main(args):
         p = published_scores(fw, method)
         for scope, sub in (("all", p), ("restricted", p[p.dataset.isin(a.restrict)])):
             pairs = mev.train_test(sub, params=PUBLISHED_PARAMS[method], score="score")
-            out.append(mev.weighted(pairs).assign(scope=scope, n_pairs=lambda w: w.apply(
-                lambda r: ((pairs.split == r.split) & (pairs.dataset.map(mev.data_class) == r["class"])).sum(), axis=1)))
+            n = pairs.groupby(["split", pairs.dataset.map(mev.data_class)]).size()
+            w = mev.weighted(pairs)
+            out.append(w.assign(scope=scope, n_pairs=[n[k] for k in zip(w.split, w["class"])]))
     out = pd.concat(out).merge(ref, on=["method", "class", "split"], how="left")
     out.loc[out.scope == "restricted", "published"] = np.nan
     out.to_csv(a.out, index=False)
@@ -204,7 +205,7 @@ def summary_main(args):
     ap.add_argument("--out-pairs", required=True)
     ap.add_argument("--out-summary", required=True)
     ap.add_argument("--out-prior-gain", required=True)
-    ap.add_argument("--shuffled-suffix", required=True)
+    ap.add_argument("--gain-pairs", nargs="+", required=True, help="method:reference pairs for --out-prior-gain")
     a = ap.parse_args(args)
     parts = []
     for f in a.scores:
@@ -232,13 +233,11 @@ def summary_main(args):
     out = out.sort_values(["class", "score_f1rprr_test"], ascending=[True, False])
     out.to_csv(a.out_summary)
     print(out.round(3).to_string())
-    # prior gain: each prior method vs its shuffled-prior self, and CLAMPfull vs CLAMPbase
+    # prior gain: each method vs its reference (e.g. its shuffled-prior self, or CLAMPfull vs CLAMPbase)
     sc = out[[c for c in out.columns if c.startswith("score_")]]
-    pairs = [(m[: -len(a.shuffled_suffix)], m) for m in sc.index.get_level_values("method")
-             if m.endswith(a.shuffled_suffix) and not m.startswith("NULL ")] + [("CLAMPfull", "CLAMPbase")]
     gain = []
     for cls in sc.index.get_level_values("class").unique():
-        for m, ref in pairs:
+        for m, ref in (p.split(":") for p in a.gain_pairs):
             if (cls, m) in sc.index and (cls, ref) in sc.index:
                 gain.append(pd.concat([sc.loc[(cls, m)] - sc.loc[(cls, ref)], sc.loc[(cls, m)].add_prefix("method_"),
                                        sc.loc[(cls, ref)].add_prefix("ref_")]).rename((cls, m, ref)))

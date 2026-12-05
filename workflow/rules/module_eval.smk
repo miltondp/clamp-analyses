@@ -16,6 +16,9 @@ MEV_SHUF_METHODS = [m + MEV_SHUF for m in MEV["prior_methods"]]
 MEV_GMT = f"{MEV_ROOT}/inputs/{{ds}}/{MEV_PRIOR['source']}.gmt"
 MEV_GMT_SHUF = f"{MEV_ROOT}/inputs/{{ds}}/{MEV_PRIOR['source']}_shuf.gmt"
 MEV_PRIOR_REF = "PriorAsModules"   # the prior's own terms scored as modules (reference)
+# prior_gain.csv pairs: each prior method vs its shuffled-prior self, plus the configured prior-free counterparts
+MEV_GAIN_PAIRS = ([f"{m}:{m}{MEV_SHUF}" for m in MEV["prior_methods"]]
+                  + [f"{m}:{ref}" for m, ref in MEV["prior_free_counterparts"].items()])
 
 
 def mev_base_method(method):
@@ -23,9 +26,11 @@ def mev_base_method(method):
 
 
 def mev_gmt(wc):
-    if mev_base_method(wc.method) not in MEV["prior_methods"]:
-        return []
-    return (MEV_GMT_SHUF if wc.method.endswith(MEV_SHUF) else MEV_GMT).format(ds=wc.ds)
+    if wc.method in MEV["prior_methods"]:
+        return MEV_GMT.format(ds=wc.ds)
+    if wc.method in MEV_SHUF_METHODS:
+        return MEV_GMT_SHUF.format(ds=wc.ds)
+    return []
 
 
 def mev_score_files(wc):
@@ -195,12 +200,14 @@ rule mev_summary:
         pairs=f"{MEV_ROOT}/report/train_test_pairs.csv",
         summary=f"{MEV_ROOT}/report/summary.csv",
         prior_gain=f"{MEV_ROOT}/report/prior_gain.csv",
+    params:
+        gain_pairs=MEV_GAIN_PAIRS,
     resources: **MEV_RES["summary"]
     conda: "module-eval"
     shell:
         "python {input.script} summary --scores {input.scores} --out-scores {output.scores} "
         "--out-pairs {output.pairs} --out-summary {output.summary} --out-prior-gain {output.prior_gain} "
-        "--shuffled-suffix=" + MEV_SHUF
+        "--gain-pairs {params.gain_pairs}"
 
 
 rule module_eval_report:

@@ -16,6 +16,7 @@ module_eval:
   # and its counterpart; CLAMPfull's other counterpart is CLAMPbase). Prior: the framework's gsets/{source}.pkl.
   prior_methods: [CLAMPfull, PLIER, MOFA-FLEX]
   prior: {source: go, shuffle_seed: 1, shuffled_suffix: "-shufGO"}
+  prior_free_counterparts: {CLAMPfull: CLAMPbase}   # extra prior_gain.csv rows (method vs its prior-free version)
   skip: {CoGAPS: [ecoli_colombos]}   # CoGAPS needs E >= 0; COLOMBOS E is log ratios
   # Reference: the paper's own ICA (genes as observations, sources = loadings). The manuscript ICA uses the
   # sample-side orientation (mixing_ as loadings); see PLAN.md Log 2026-12-02.
