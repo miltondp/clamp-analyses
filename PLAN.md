@@ -12,6 +12,7 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
    - Follow "How we work" in CLAUDE.md: a plan for each step (idea, minimal experiment, kill criterion) before implementing it, short reports, and Log entries of 3–5 lines. Existing Log entries stay as they are.
    - Closely tied steps can be grouped, with a checkpoint between them.
    - Commit only when the user asks.
+   - Analyze the input data before using it (user, 2026-12-05): quality-check every input (e.g. the CLAMP fits that feed consensus, the fits a benchmark scores) for degenerate cases such as single-gene LVs, and report what was found before building on it.
 
 ## Status
 
@@ -72,6 +73,7 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
     - Outcome (user, 2026-12-05): closed. No prior method passes the rule; the GO prior gives no clear gain on regulatory modules, and no CLAMPfull option changes that (Log, 2026-12-05). The prior question is closed; it does not feed 3.5.
   - [ ] 3.4c **Deferred** (user, 2026-12-05): after 3.5 and the single-cell GEP benchmark, and only if consensus is worth continuing; part of Future idea 4. Skip methods that are too slow on human data (e.g. CoGAPS). Human datasets (GTEx, TCGA, SEEK): the paper scores them by regulatory-circuit coverage (`ModevalCoverage`, aucodds_permuted), not known modules; needs that scorer, and fits are 4–19x the synthetic size (CoGAPS never converged on GTEx).
 - [ ] 3.5 With consensus: several seeds per stochastic method, combined with the Phase 2 builders (the 2.3 shortlist settings, hier and topj) and scored the same way. Compare against the same method's single runs (median and spread over seeds) at matched module count. PCA is deterministic, so it gets no consensus. Decision rule fixed in the 3.5 plan. First fix in `run.py summary` / `mev.train_test`: a setting is only (K, cutoff), so with several seeds the chosen setting and the score become the best seed's; run training/test per seed, then report the median and spread over seeds.
+  - **First (user, 2026-12-05): input QC of the LVs that feed consensus.** Single-gene LVs make members cluster only through their top gene (Key facts, "Single-gene-dominated LVs", 2026-12-05 check). Decide in the 3.5 plan how to handle them: flag/remove input LVs like the noise flags, or a similarity that ignores the shared top gene, or label single-gene consensus LVs as genes rather than programs. Also check the Saelens fits for the same pattern.
   - Inputs from 3.4 for the 3.5 plan: `output/module_eval/report/summary.csv` (classes `synth` and `ecoli_yeast`) is the single-run baseline. Test F1rprr, synthetic / real: Flashier 13.32 / 1.72, ICA_paper 12.67 / 4.97, CLAMPbase 11.22 / 3.62, NMF 10.01 / 3.33, CoGAPS 8.27 / 1.26, PCA 7.30 / 1.56, ICA 5.69 / 2.12, GSSig 2.82 / 1.12; PLIER (real only) 4.74. One seed moved CLAMPbase by about 0.3 on synthetic, so smaller differences need seeds.
   - Open for the 3.5 plan: which methods get consensus (CLAMPbase at least; NMF and ICA are stochastic too; CoGAPS on real yeast_gpl2529 takes 3–6 h per fit), which datasets (synthetic, real, or both), and the number of seeds.
 - [ ] 3.6 Notebook: per-method results and consensus vs single runs.
@@ -412,6 +414,11 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
     - 0.44–0.63 across the grid, against 28% of pool LVs;
     - Z_4reps 0.57, Z_6reps 0.46;
     - ρ 0.94 with n_lvs, so larger and looser sets admit more of them.
+  - Check 2026-12-05 (user; scratch, read-only, Z_4reps = `cl_c050_m4_r015`, 1,058 metaLVs):
+    - Pool (17,280 input LVs): top1_share > 0.5 25%, > 0.94 1.2%. Z_4reps: > 0.5 57%, > 0.94 25.5% (270). So the consensus is far more single-gene than its inputs.
+    - In the 270 single-gene metaLVs, every member has the same top gene, but the members are only moderately dominated (median member share 0.75). Median pairwise member cosine is 0.74 with the top gene and 0.09 without it (multi-gene metaLVs: 0.77 and 0.67). For 91% of them the members' remaining genes disagree (cos < 0.3 without the top gene), against 11% of multi-gene metaLVs.
+    - Example metaLV180 (WNT11, consensus share 1.00): 9 members with WNT11 shares of 0.53–0.97 and different tails: adipose stroma (S123:LV1534 CXCL14/FABP4/DPT; S1005:LV842 CCN5/PDGFRL/CFD), hedgehog/BMP (S1004:LV1356 PTCH2/GLI1/BMP8), nephron progenitor (S1006:LV554 OSR1/SIX2/FOXC2; S456:LV564 EYA1/SIX2/ITGA8). Counter-example metaLV1 (chrY: KDM5D, ZFY, UTY, DDX3Y, TXLNGY, EIF1AY, RPS4Y1, PRKY): members share the program even when their top gene differs (XGY2, WNT2B, NKD2).
+    - Reading: a top1_share filter on input LVs alone (> 0.94 removes 1.2%) would miss most of this; the members are merged through one gene, and the median combine then drops their disagreeing tails, pushing the consensus share to about 1.
   - Jaccard of reciprocal best hits by cosine bin (2.2b):
     | Cosine bin | Median Jaccard | p10 |
     |---|---|---|
