@@ -25,3 +25,8 @@ Entry format:
 - Context: the 3.4a report said "Gate 2" without saying what it was.
 - Feedback: "I don't remember what that means now." Milton often comes back after a few days. Also: the reports are much better since the "How we work" rules ("I'm liking a lot your reports now").
 - Lesson: when a report names a concept not mentioned recently (a gate, a step number, a metric, a set name), add a short description in parentheses, e.g. "gate 2 (CLAMPbase K100 matches the 3.2 score)". Keep the current report structure.
+
+## 2026-12-04: Losing the thread in side questions
+- Context: in step 3.4b, the "does each prior method use its prior?" side question grew: a pilot, the full grid, then a 40-fit CLAMPfull option sweep, each report with new tables. The link to the branch goal (does consensus beat single runs?) was never restated.
+- Feedback: "you generate so many results that I get lost and I don't know anymore what we are doing and if it's worth keep doing."
+- Lesson: start each result report with one line placing it in the big picture (branch goal → phase → this step). When a step answers its question, stop and propose moving on; before opening a follow-up off a side question, say that it is a side question and what it would add to the main one.
