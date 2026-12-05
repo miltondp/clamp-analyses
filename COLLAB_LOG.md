@@ -35,3 +35,18 @@ Entry format:
 - Context: Phases 2–3 evaluated consensus sets and benchmark scores without a quality check of the input LVs (the CLAMP fits). Single-gene LVs (e.g. a WNT11-only LV) were known as a metric stratum, but never checked as an input problem for clustering.
 - Feedback: "we have to remember to always analyze the input data, do quality assessment of it, etc." A quarter of the Z_4reps consensus LVs are single-gene, and their members cluster only through the top gene.
 - Lesson: before building on any input (fits, datasets, gene sets), run a quick QC of it (distributions, degenerate cases, a few examples checked by eye) and report it; also added to PLAN.md "How to resume".
+
+## 2026-12-05: Discuss design changes before deciding
+- Context: in planning 3.5, Milton raised several design points (consensus vs ensembles, LV QC for single runs, data subsampling, the paper's module rule).
+- Feedback: "please, let's discuss together before making any decisions"; asked again before the module-rule change.
+- Lesson: when the user comments on a plan, answer each point with a recommendation and wait for agreement before changing the plan or the code.
+
+## 2026-12-05: Name the metric and recap controls in reports
+- Context: the 3.5b report put "F-aucodds rises" next to "nulls at most 0.81" (an F1rprr value), and cited "the builder-only control" from an earlier report without saying what it was.
+- Feedback: asked which metric 0.81 was, and what that control was.
+- Lesson: give every number its metric when several metrics appear together, and recap any control or check named from an earlier report in a few words (extends "Recap labels in reports").
+
+## 2026-12-05: Pilot before building (confirmed)
+- Context: after 3.5a/b passed on synthetic data, Claude proposed a small real-data pilot before building consensus into the pipeline, to avoid wasted work if it fails there.
+- Feedback: "i like a lot this way of thinking where you try/pilot small things ... quickly before fully designing something".
+- Lesson: keep doing this: after each positive result, propose the cheapest test that could still kill the idea before any build step.
