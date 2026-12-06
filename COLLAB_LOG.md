@@ -50,3 +50,8 @@ Entry format:
 - Context: after 3.5a/b passed on synthetic data, Claude proposed a small real-data pilot before building consensus into the pipeline, to avoid wasted work if it fails there.
 - Feedback: "i like a lot this way of thinking where you try/pilot small things ... quickly before fully designing something".
 - Lesson: keep doing this: after each positive result, propose the cheapest test that could still kill the idea before any build step.
+
+## 2026-12-05: Define working terms in reports (Claude's lesson)
+- Context: the 4.2 dose-response report used labels coined during the work ("oracle", "rep 1", "best K", "A1", "visibility", "about identity level", "per-donor subsample") without defining them.
+- Feedback: Milton asked what each one meant, and the OneK1K proposal read as one cNMF per donor.
+- Lesson (mine): define each coined term in a few words where it first appears in a report, and say when a number is post hoc (chosen by looking at the test data); extends "Recap labels in reports".
