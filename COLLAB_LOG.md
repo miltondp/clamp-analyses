@@ -55,3 +55,8 @@ Entry format:
 - Context: the 4.2 dose-response report used labels coined during the work ("oracle", "rep 1", "best K", "A1", "visibility", "about identity level", "per-donor subsample") without defining them.
 - Feedback: Milton asked what each one meant, and the OneK1K proposal read as one cNMF per donor.
 - Lesson (mine): define each coined term in a few words where it first appears in a report, and say when a number is post hoc (chosen by looking at the test data); extends "Recap labels in reports".
+
+## 2026-12-06: Adapt code skills to documents (confirmed)
+- Context: asked to /simplify PLAN.md, Claude mapped the four code-review angles to a plan file (redundancy, stale content, completeness of what we know and next steps, placement), with the plan's own rules as constraints (Log entries untouched).
+- Feedback: "i like how you adapted the /simplify skill to review documentation/plans/etc in text files like .md".
+- Lesson: when a skill is written for code but the target is a document, keep the skill's structure and translate each angle to what it means for that document, stating the mapping up front.
