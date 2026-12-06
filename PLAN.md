@@ -4,9 +4,9 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
 
 ## How to resume
 
-1. Read this file. Find the first unchecked box in **Status**, and read the **Log**.
-2. Read **Key facts** before touching rules, configs or `cluster_metalv.py`.
-3. Run `snakemake --profile workflow/profiles/local --dry-run <target>` before any real run. The dry run must list only the current area's jobs (`cev_*` in Phase 2, `mev_*` in Phase 3): no unplanned CLAMP fits, no `technical_noise_*`, no `crispercas_*`.
+1. Read this file: the **Next** line in Status names the current step. Parked boxes (end of Status) are not next. Then read the latest **Log** entries.
+2. Read **Key facts** before touching rules, configs or `cluster_metalv.py`; for Phases 3–4, its subsection "Module evaluation and single-cell programs".
+3. Run `snakemake --profile workflow/profiles/local --dry-run <target>` before any real run. The dry run must list only the current area's jobs (`cev_*` in Phase 2, `mev_*` in Phase 3): no unplanned CLAMP fits, no `technical_noise_*`, no `crispercas_*`. Phase 4 is scratch only (no rules): run `data/sc_programs/scratch/code/*` from the repo root, in the env each script's docstring names.
 4. When a step is done, tick its box and add a dated line to the **Log**.
 5. Working style:
    - Follow "How we work" in CLAUDE.md: a plan for each step (idea, minimal experiment, kill criterion) before implementing it, short reports, and Log entries of 3–5 lines. Existing Log entries stay as they are.
@@ -16,48 +16,25 @@ This is a living plan on branch `consensus-lvs`. Work through it one step at a t
 
 ## Status
 
-**Next:** 4.4b (OneK1K ground-truth benchmark): plan it with the user, starting with its first sub-step, the 5,000-gene cNMF rerun. 4.4a passed (ISG bulk pilot, 2026-12-06). 3.5 is closed (user, 2026-12-05). Later: human data (3.4c) and the full Saelens evaluation (Future idea 4), only if consensus is worth continuing.
+**Next:** 4.4b (OneK1K ground-truth benchmark): plan it with the user (idea, Z scoring, kill rule), starting with its first sub-step, the 5,000-gene cNMF rerun. 4.4a passed (ISG bulk pilot, 2026-12-06). Then 4.4c. Parked items are listed at the end of Status.
 
-**Blocked on:** nothing. Every legacy input is now staged in `data/legacy_archs4/` (see Key facts). The CLAMPfull per-run noise dirs were never found, but none of the steps need them any more.
+**Blocked on:** nothing.
 
-Renumbered 2026-12-02: old Phases 3/4/5 are now 4/5/6, and 2.6 is now 5.1. Log entries before that date use the old numbers.
-Renumbered 2026-12-05: Future idea 3 (single-cell programs) is the new Phase 4; old Phases 4/5/6 (ensembles, comparison, GTEx) are now 5/6/7, with their steps renumbered the same way (old 4.4 is 5.4, old 5.4 is 6.4, ...). Log entries before that date use the old numbers.
+### Phase 0: Setup and data staging (done)
+- [x] 0.1–0.5 Envs and `check_setup.py`; `data/clamp_archs4` symlink to the `ai-comp-exp` fits; legacy consensus folders, canonical S123 and `gene_properties.csv` staged in `data/legacy_archs4/` (the per-run noise dirs were never found; flags come from the 6-rep `noise_flags.csv`, Key facts); Z/summary/manifest export of the 10 `.rds` (`cev_export_run`, S123 byte-identical to the canonical); GO BP gmt.
 
-### Phase 0: Setup and data staging (local)
-- [x] 0.1 Create the missing envs (`snakemake`, `gpu-kmeans`), register the kernel, and run `scripts/check_setup.py` (it also runs both `--check` pin scripts).
-- [x] 0.2 Symlink `data/clamp_archs4` to the `ai-comp-exp` fits (md5 check skipped at the user's request; see Log).
-- [x] 0.3 ~~Rsync the noise outputs and the legacy `00_mgm` outputs from pivlab01.~~ They aren't there. Instead, staged the old 4-rep and 6-rep consensus folders, the canonical S123 Z/summary and `gene_properties.csv` under `data/legacy_archs4/`. The 6-rep `noise_flags.csv` is the flag source (see Key facts).
-- [x] 0.4 Export Z.csv, summary.csv and manifest.json from the 10 `.rds` files (`cev_export_run`). Check that the S123 export equals `data/legacy_archs4/canonical_S123/{Z,summary}.csv` byte for byte.
-- [x] 0.5 Build the GO BP gmt for ORA if it is missing (`generate_archs4_go_bp_gmt`).
-
-### Phase 1: Reproduce the existing consensus sets (stop if this fails)
-- [x] 1.1 Scaffold the new area: config, `.smk`, Snakefile include and target, staging rules (`cev_zcache`, `cev_flags`, `cev_reproduce_set`, `cev_reproduction`; CLI `scripts/consensus_eval/run.py`).
-- [x] 1.2 Check that the exported `Z_all.npz` has the same (model, LV) keys as the legacy `noise_flags.csv`, plus 18,423 genes with no NaNs (`cev_zcache_check`). There's no legacy `Z_all.npz` to compare against.
-- [x] 1.3 Check that `cl_c050_m4_r015` equals `Z_4reps.csv` exactly, and that its members equal `data/legacy_archs4/consensus_4reps/mgm_mapping.csv`.
-- [x] 1.4 Check that `cl_c050_m6_r025` equals `Z_6reps.csv`, and that its members equal `data/legacy_archs4/consensus_6reps/mgm_mapping.csv`. If they differ, the member lists show where.
-- [x] 1.5 Notebook `00_reproduction`, kept short: an internal check, needed only because the legacy `Z_all.npz` and noise dirs were never found. Show the two `report/reproduction/*.csv` tables and one plot of clusters by number of runs spanned (`reproduce/{set}/cluster_model_count_distribution.csv`). Nothing in Phase 2 depends on it. It gets removed in 6.4.
+### Phase 1: Reproduce the existing consensus sets (done)
+- [x] 1.1–1.5 Area `consensus_eval` (rules `cev_*`, CLI `scripts/consensus_eval/run.py`, target `consensus_evaluation`). `Z_all.npz` keys match the legacy flags (18,423 genes, no NaNs); `cl_c050_m4_r015` = Z_4reps and `cl_c050_m6_r025` = Z_6reps exactly, members included. Notebook `00_reproduction` (an internal check; removed in 6.4).
 
 ### Phase 2: Real-data evaluation of the ARCHS4 consensus sets (done)
-- [x] 2.1 `cev.py` metrics and unit tests (toy data).
-- [x] 2.2 Computational metrics on Z_4reps, Z_6reps and the hierarchical grid (`cev_evaluate`).
-- [x] 2.2b Revise the computational metrics after the 2026-11-26 review (see Key facts, "Metric review"):
-  - A new "reproducible LV" definition: reciprocal best hit, cos ≥ 0.5, and top-gene Jaccard above the gene-permutation null, in ≥ `ceil(0.4 × n_runs) − 1` other runs.
-  - `overlap_to_consensus` replaces `jac_to_consensus`.
-  - Drop `iq` and `silhouette`.
-  - Write a headline table.
-  - Details are in Implementation, "Step 2.2b".
-- [x] 2.2c Hierarchical clustering on top-gene overlap (`topj_*` sets): distance = 1 − Jaccard of each LV's top-185 positive genes, instead of cosine on raw loadings. Same grid machinery and the same evaluation. Grid `min_jac` [0.05, 0.1, 0.15, 0.2, 0.3] × both linkages × `min_frac` [0.3–0.6] (40 sets). Also added `recall_multi_c0.9` to the headline. Results are in the Log and Key facts.
-- [x] 2.2d Wrap `CEV_SCRIPT` / `CEV_LIB` (`run.py`, `cev.py`) in `ancient()`, so code edits no longer rerun the cev area (166 jobs today, about 2k after 2.4). Results are in the Log and Key facts.
-- [x] 2.4 Robustness: split-half and LORO for the hierarchical sets (both `hier_*` and `topj_*`), plus both nulls. Why first, and the decisions taken (2026-11-27): Implementation, "Step 2.4". Numbering is kept, so older references to "2.4" still mean split-half.
-- [x] 2.3 Biological metrics: ORA, member pathway coherence, technical leakage. Details: Implementation, "Step 2.3". The ORA half covers **all 75 sets** (user, 2026-11-30: the vectorised ORA removed the cost that limited it to the shortlist). The GSEA half (R `fgsea`, "is it better than ORA?") comes after the ORA review and covers the benchmark and the shortlist only. Shortlist (user, 2026-11-27), still what the decision is made on:
-  - `hier_complete_c070_f04`, `hier_complete_c060_f05`, `hier_average_c070_f04`, `hier_average_c060_f05`;
-  - `topj_complete_j020_f05`, `topj_average_j030_f04`, `topj_average_j020_f04` (all `_r015_median`);
-  - plus Z_4reps and Z_6reps (their twins) as references.
-  - Biology has to break the tie: on reproducibility the two families are level for multi-gene modules (see Log).
-  - Outcome (user, 2026-12-02): ticked. ORA (top-185, overlap >= 3) is the biology measure; fgsea did not beat it (Log, 2026-11-30). Biology does not break the hier/topj tie, so the choice stays open for Phase 3. **GSEA dropped (user, 2026-12-02): stick with ORA.** No further fgsea work (seed-averaged `rank0` not pursued), and `select_metalvs.py gsea-best` stays as it is. The GSEA code (`cev_gsea_*` / `cev_fgsea_*` rules, `gsea.py`, `fgsea.R`, `envs/fgsea.*`, `eval.bio.gsea`) was deleted; it is in commit f0ce10d if ever needed. Later steps use ORA only.
-- [x] ~~2.5 Semi-synthetic benchmark.~~ Superseded (user, 2026-12-02) by Phase 3, which uses the published Saelens et al. 2018 benchmark and its ground truth instead of our own generator.
+- [x] 2.1–2.2d `cev.py` metrics and tests; metrics on Z_4reps, Z_6reps and the `hier_*` grid; revised metrics after the 2026-11-26 review (reproducible LV and headline: Design ideas 4 and `eval.headline`); `topj_*` sets (2.2c: 1 − Jaccard of top-185 positive genes, 40 sets); code inputs wrapped in `ancient()` (2.2d). Results: Log and Key facts.
+- [x] 2.4 Robustness: split-half and LORO for `hier_*` and `topj_*`, plus both nulls (Implementation, "Step 2.4"; Key facts, "Robustness").
+- [x] 2.3 Biological metrics on all 75 sets: ORA (top-185, overlap >= 3) is the biology measure; member coherence; technical leakage (Implementation, "Step 2.3"). GSEA (`fgsea`) tried, did not beat ORA, dropped (user, 2026-12-02; code in commit f0ce10d).
+  - Outcome: hier and topj tie on reproducibility for multi-gene modules, and biology does not break the tie (Log, 2026-11-27 to 12-02). Shortlist (user, 2026-11-27): `hier_complete_c070_f04`, `hier_complete_c060_f05`, `hier_average_c070_f04`, `hier_average_c060_f05`, `topj_complete_j020_f05`, `topj_average_j030_f04`, `topj_average_j020_f04` (all `_r015_median`), plus Z_4reps and Z_6reps as references.
+- [x] ~~2.5 Semi-synthetic benchmark.~~ Superseded (user, 2026-12-02) by Phase 3.
 
 ### Phase 3: External benchmark: Saelens et al. 2018 module-detection evaluation
+
 Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; code commit pinned in `workflow/config/module_eval.yaml`). It has ground truth: 2 GeneNetWeaver synthetic datasets (E. coli RegulonDB, yeast MacIsaac) and real E. coli, yeast and human (GTEx, TCGA, SEEK) datasets with known regulatory modules; 4 scores (recovery, relevance, recall, precision) as fold over permuted known modules; a training/test parameter protocol. ICA-based decomposition won there. Question: how well does each manuscript method (`pseudobulk.yaml` `methods:`) recover known modules, first alone and then with consensus?
 - [x] 3.1 Stage and reproduce (stop if this fails). Data (Zenodo 5532578): check the size first and fetch only the archives needed, pinned in a `*_inputs.json` manifest fetched by `scripts/inputs/reference_inputs.py`. Reuse its `results/` (published scores, permuted-module baseline) instead of regenerating them. Build a Python env for the framework (py ≤ 3.9, Cython extensions, `cython-munkres`). Load `module_eval.yaml` in the Snakefile when the first rule needs it. Gate: rerun one of their ICA settings on one synthetic dataset and match their published score; keep the ICA loadings for 3.2.
 - [x] 3.2 Explore (scratch script, no rules): one synthetic dataset, ICA (positive control, the 3.1 loadings) vs CLAMPbase, one seed, with the paper's permuted-module baseline as the null. CLAMPbase has no gene-set prior (Y + SVD only), so no leakage gate here. Includes the adapter that turns an LV loading matrix into modules (the paper's z-score cutoff; plus top-n% positive genes). Check: ICA through our adapter equals their ICA result. Details (adapter, metrics) settled with the user on 2026-12-02; see Log.
@@ -67,88 +44,40 @@ Paper (Nat Commun 9:1090) and code are in `lib/module-evaluation/` (gitignored; 
   - Adapter: one rule for every method: orient each LV's sign (heavier tail positive), keep the positive tail, z-score cutoff (`stdcutoff` grid 0.5–7). ICA's native both-tails rule only as the published reference.
   - Metric: F1rprr_permuted (mean over the known-module definitions) primary; F-aucodds (q <= 0.1, their code) secondary.
   - Parameters: the paper's training/test protocol over a K x cutoff grid for every method (K is the biggest lever: CLAMPbase K 22 scored 6.5 vs 11.8 at K 100).
-  - Duplication: both metrics reward duplicate modules (3.2), so the 3.5 plan fixes a correction (deduplicate modules or match module counts) before consensus is compared with single runs.
-- [x] 3.4 Single runs (3.4a and 3.4b done; 3.4c deferred): every manuscript method, one seed (the first of the 3.5 seeds, so 3.5 only adds the rest), on the chosen datasets; scores per dataset and module definition. Prior-informed methods: no leakage check (user, 2026-12-02); instead compare how well each uses its prior, i.e. prior-informed vs its prior-free counterpart (CLAMPfull vs CLAMPbase, ...): a well-used prior should recover more. Snakemake area `module_eval`, rule prefix `mev_`, config `workflow/config/module_eval.yaml` (CLAUDE.md "New analysis").
+  - Duplication: both metrics reward duplicate modules (3.2); handled by the 3.5 LV QC.
+- [x] 3.4 Single runs (3.4a and 3.4b done; 3.4c parked): every manuscript method, one seed (the first of the 3.5 seeds, so 3.5 only adds the rest), on the chosen datasets; scores per dataset and module definition. Prior-informed methods: no leakage check (user, 2026-12-02); instead compare how well each uses its prior, i.e. prior-informed vs its prior-free counterpart (CLAMPfull vs CLAMPbase, ...): a well-used prior should recover more. Snakemake area `module_eval`, rule prefix `mev_`, config `workflow/config/module_eval.yaml` (CLAUDE.md "New analysis").
   - [x] 3.4a Prior-free methods (CLAMPbase, PCA, ICA, NMF, Flashier, CoGAPS) on the 2 synthetic datasets, K {25, 50, 100, 200, 300} x z cutoff 0.5–7, seed 0 (`module_evaluation` target; `output/module_eval/report/summary.csv`).
-  - [x] 3.4b Real E. coli/yeast datasets with gene sets (`ecoli_colombos`, `ecoli_dream5`, `yeast_gpl2529`, `yeast_dream5`), every method, plus the prior-informed vs prior-free comparison. Prior = the framework's `gsets/go.pkl`; counterpart = the same method with a gene-shuffled GO prior (and CLAMPbase for CLAMPfull). Decision rule (fixed 2026-12-03): a method uses its prior if real-prior test F1rprr beats shuffled-prior by > 0.5 on both organisms. Plan settled 2026-12-03 (Log). First fix in `run.py score`: known modules are keyed by definition name only, so a dataset with several regulatory networks would overwrite one with another (no effect on 3.4a: one network per synthetic dataset). Both ICA orientations are reported (`ICA` = manuscript, `ICA_paper` = the paper's); changing the manuscript ICA is a future item ("Improvements to the CLAMP manuscript").
+  - [x] 3.4b Real E. coli/yeast datasets with gene sets (`ecoli_colombos`, `ecoli_dream5`, `yeast_gpl2529`, `yeast_dream5`), every method, plus the prior-informed vs prior-free comparison. Prior = the framework's `gsets/go.pkl`; counterpart = the same method with a gene-shuffled GO prior (and CLAMPbase for CLAMPfull). Decision rule (fixed 2026-12-03): a method uses its prior if real-prior test F1rprr beats shuffled-prior by > 0.5 on both organisms. Plan settled 2026-12-03 (Log). Both ICA orientations are reported (`ICA` = manuscript, `ICA_paper` = the paper's; manuscript item 1).
     - Outcome (user, 2026-12-05): closed. No prior method passes the rule; the GO prior gives no clear gain on regulatory modules, and no CLAMPfull option changes that (Log, 2026-12-05). The prior question is closed; it does not feed 3.5.
-  - [ ] 3.4c **Deferred** (user, 2026-12-05): after 3.5 and Phase 4 (single-cell programs), and only if consensus is worth continuing; part of Future idea 4. Skip methods that are too slow on human data (e.g. CoGAPS). Human datasets (GTEx, TCGA, SEEK): the paper scores them by regulatory-circuit coverage (`ModevalCoverage`, aucodds_permuted), not known modules; needs that scorer, and fits are 4–19x the synthetic size (CoGAPS never converged on GTEx).
+  - [ ] 3.4c Human datasets: parked (end of Status).
 - [x] 3.5 Hierarchical consensus vs single runs (plan agreed with the user 2026-12-05; results in Log). **Closed (user, 2026-12-05):** consensus gains on synthetic data from every diversity source (seeds, subsamples, K), but ties with single runs on real data in every case (3.5b–d); 3.5e not run; the build items below wait until consensus is kept. The diversity idea moves to Phase 5. Scope: only the Phase 2 builders (hierarchical clustering of pooled LVs + median); ensembles (Phase 5) and cNMF-style combiners are tested later, so a fail here would mean "hierarchical consensus does not help", not "consensus does not help". Module rule: the paper's z-score rule (`--z-both`: both tails, one module per LV) is primary, positive tail secondary. Standard LV QC on every Z before scoring (drop all-zero LVs, drop an LV at |cos| > 0.9 to one already kept, flag top1_share > 0.5). Decision rule (fixed in advance): consensus test F1rprr (both tails) >= single-run median + 0.5, > single-run max, and both 5-fit halves > the median. Scratch only: `data/module_eval/scratch_consensus/`.
   - [x] 3.5a Seed diversity: 10 seeds, K 100, synthetic, NMF / ICA_paper / CLAMPbase, the 7 shortlist builders as a training parameter. NMF passes; ICA_paper has no seed diversity.
   - [x] 3.5b Data diversity: 80% sample subsamples, same setup, baseline = full-data single runs. All three pass.
-  - [x] 3.5c Real-data pilot (user, 2026-12-05): 3.5b on `ecoli_dream5` + `yeast_dream5`. All three fail the rule (gains +0.04 to +0.38), but consensus F1rprr rises in all 6 method x data-type cases (3.5b + 3.5c). User's reading: positive about hierarchical consensus overall. Top-gene builders are the safer choice for dense non-negative LVs (NMF on real data: cosine builders merge a run's 100 LVs into 3–21).
-  - [x] 3.5d K-diversity pilot (parameter diversity, step one; user, 2026-12-05). Idea: consensus over fits at several K beats the single run with K tuned, so K need not be chosen. Zero new fits: pool the existing 3.4 seed-0 fits at K 25/50/100/200/300 per method and dataset (`output/module_eval/fits/`), build with the 7 shortlist builders (training parameter), standard LV QC, score with `run.py score --z-both`. Methods NMF, ICA_paper, CLAMPbase; datasets the 2 synthetic + `ecoli_dream5` + `yeast_dream5`. 84 scores, about 15–20 min. Baseline: the K-tuned single run from the 3.4 protocol (K x cutoff, seed 0), with the K 100 seed spread from 3.5a / 3.5c as the noise scale. Rule (5 fits, so no halves): consensus test F1rprr (both tails) >= tuned single run + 0.5, on both synthetic and real. Reuse `data/module_eval/scratch_consensus/code/cons35.py` (`build_consensus`, `lv_qc`, `weighted_scores`); fits of different K have different LV counts, which the builders handle (min_frac of 5 fits: f0.4 -> 2, f0.5 -> 3).
-  - [ ] ~~3.5e~~ Not run (3.5d failed); moved to Phase 5 as a diversity source. Method-parameter diversity, only if 3.5d helps: first review each method's relevant parameters and sensible ranges (CLAMP penalties and `max.U.updates`, `multiplier` for CLAMPfull only; NMF regularization, loss, init; ICA contrast function, tolerance), then the same pilot. Combining sources (K x subsamples: 50 fits per method and dataset) only if each helps on its own.
-  - [ ] Build phase, with 3.6: 3.4d (paper z rule primary for every method + the LV QC in the pipeline, rescore every 3.4 fit, no refits; check how CoGAPS moves); then, if consensus is kept, consensus rules, config and the per-seed `run.py summary` fix below.
-  - Original 3.5 text: several seeds per stochastic method, combined with the Phase 2 builders (the 2.3 shortlist settings, hier and topj) and scored the same way. Compare against the same method's single runs (median and spread over seeds) at matched module count. PCA is deterministic, so it gets no consensus. Decision rule fixed in the 3.5 plan. First fix in `run.py summary` / `mev.train_test`: a setting is only (K, cutoff), so with several seeds the chosen setting and the score become the best seed's; run training/test per seed, then report the median and spread over seeds.
-  - **First (user, 2026-12-05): input QC of the LVs that feed consensus.** Single-gene LVs make members cluster only through their top gene (Key facts, "Single-gene-dominated LVs", 2026-12-05 check). Decide in the 3.5 plan how to handle them: flag/remove input LVs like the noise flags, or a similarity that ignores the shared top gene, or label single-gene consensus LVs as genes rather than programs. Also check the Saelens fits for the same pattern.
-  - Inputs from 3.4 for the 3.5 plan: `output/module_eval/report/summary.csv` (classes `synth` and `ecoli_yeast`) is the single-run baseline. Test F1rprr, synthetic / real: Flashier 13.32 / 1.72, ICA_paper 12.67 / 4.97, CLAMPbase 11.22 / 3.62, NMF 10.01 / 3.33, CoGAPS 8.27 / 1.26, PCA 7.30 / 1.56, ICA 5.69 / 2.12, GSSig 2.82 / 1.12; PLIER (real only) 4.74. One seed moved CLAMPbase by about 0.3 on synthetic, so smaller differences need seeds.
-  - Open for the 3.5 plan: which methods get consensus (CLAMPbase at least; NMF and ICA are stochastic too; CoGAPS on real yeast_gpl2529 takes 3–6 h per fit), which datasets (synthetic, real, or both), and the number of seeds.
-- [ ] 3.6 Notebook: per-method results and consensus vs single runs.
+  - [x] 3.5c Real-data pilot (user, 2026-12-05): 3.5b on `ecoli_dream5` + `yeast_dream5`. All three fail the rule, but consensus F1rprr rises in all 6 method x data-type cases; top-gene builders are safer for dense non-negative LVs (Log, 2026-12-05).
+  - [x] 3.5d K-diversity pilot (user, 2026-12-05). Idea: consensus over the 3.4 seed-0 fits at K 25–300 beats the K-tuned single run, so K need not be chosen. Rule: consensus test F1rprr (both tails) >= tuned single run + 0.5 on both synthetic and real. Failed on real data (ties); gains on synthetic (Log, 2026-12-05). Code: `data/module_eval/scratch_consensus/code/{cons35,k35d}.py`.
+  - [x] ~~3.5e Method-parameter diversity.~~ Not run (3.5d failed); moved to Phase 5 as a diversity source.
+  - [ ] 3.5 build items and 3.6: parked (end of Status).
 
 ### Phase 4: Single-cell programs as ground truth for bulk LVs (from Future idea 3, 2026-12-05)
-Steps fixed in 4.1 (2026-12-05): a simulation pilot first (4.2), then the decision (4.3), then OneK1K (4.4) and consensus on the sim (4.5). Background and the user's design notes:
-
-Proposed by the user on 2026-12-04. **Priority (user, 2026-12-05): run after 3.5, before human data; may become the preferred benchmark if it works.** The manuscript claims that B (sample scores, cell-type proportions) captures extra biology, but that evidence looks thin; this tests Z instead: do bulk LVs capture the gene programs present at the single-cell level? The pseudobulk single-cell datasets (`pseudobulk.yaml`: Brain_Mathys2023, Brain_Xiong2023, Heart_Datar2026, PBMC_1k1k, PBMC_Perez2022, Lung_Sikkema2023) give both the single cells (for the ground-truth GEPs) and the pseudobulk (for the methods); the raw single-cell files are not on this machine (`data/pseudobulk/` is empty here). Tests the manuscript claim that bulk/pseudobulk LVs capture cell-level patterns (cell-type proportions and beyond). Learn gene expression programs (GEPs) on single cells (cNMF, Kotliar 2019; CSI-GEP, Liu 2025; papers and code in `ai-comp-exp/bib/`), sum the cells to per-donor pseudobulk, fit our methods, and score how well LVs recover the GEPs, reusing the Phase 3 adapter and F1rprr. Design points, with the user's notes:
-- (a) Bulk only sees between-donor variation, so score recovery against each GEP's visibility (between-donor variance of its total usage). First check: if most GEPs are flat across donors, this reduces to the manuscript's cell-type proportion test. *User: keep it, but unsure; it may assume too much about the methods applied to bulk.*
-- (b) cNMF/CSI-GEP programs are NMF output, which may favour NMF-like methods. Start with simulated data that has planted identity and activity programs (Kotliar's simulator; CSI-GEP `simulations.py`). Then run OneK1K (`PBMC_1k1k`) with a non-NMF reference next to cNMF (marker programs per annotated cell type). *User: true, but try it anyway. NMF is among the best methods at the single-cell level, and the key difference is that it sees the single-cell data, so its programs should match what happens at the cellular level much better. Agrees: the simulators first (confirmed 2026-12-05: start from the cNMF / CSI-GEP simulators).*
-- (c) cNMF's consensus step mirrors our metaLV builder, so this can also test consensus (Phase 3 builders, Phase 5 ensembles) against ground truth.
-- Data and compute: the user will get the OneK1K h5ad (not on this machine yet); use CSI-GEP on the GPU for the real data (agreed).
-- OneK1K sources (user, 2026-12-04; not checked yet):
-  - pico (ssh/rsync host `dbmila`): raw `/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/raw/PBMC_1k1k/PBMC_1k1k_raw.h5ad`; processed `/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/PBMC_1k1k/`.
-  - Local: `/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/zenodo/` (probably from https://zenodo.org/records/18910121).
-  - From Marc: https://zenodo.org/records/16649011.
-- Reading notes for 4.1 (2026-12-05; papers read via their summaries, simulator code read; nothing run):
-  - Sources: summaries `/home/miltondp/projects/pivlab/ai-comp-exp/bib/{Kotliar2019,Liu2025}/*.md` (PDFs next to them); code `ai-comp-exp/lib/{cNMF,CSI-GEP}`. The notes below come from the summaries; the Methods were then read from the PDFs in 4.1 (additions in "From the PDFs" below).
-  - cNMF (Kotliar 2019): many NMF seeds on the same data, l2-normalise, drop outlier components (mean distance to the 30% nearest neighbours > tau), k-means, per-gene median; K by stability (silhouette) vs error. Preprocessing: 2,000 over-dispersed genes, unit-variance scaling, no log, no per-cell normalisation. Programs = identity (one cell type) and activity (across types, e.g. cell cycle, hypoxia). Caveats: rare cell types missed; donor/batch effects give donor-specific identity programs (islets), so batch-correct first.
-  - CSI-GEP (Liu 2025): GPU NMF (torchNMF, beta = 2), 100 runs per K in each of two independent data splits, over a range of K; keeps programs replicated across the splits (Jaccard test on top-x genes, graph communities), rank by an elbow on communities vs K. This is 3.5b (subsamples) + 3.5d (K) combined: relevant to Phase 5 too.
-  - Simulators: CSI-GEP `lib/CSI-GEP/simulations.py` (198 lines, numpy/pandas, self-contained; Splatter-like, parameters from Quadrato organoids): equal-sized groups (identity programs, 2.5% of genes DE per group), one activity program (1,000 genes) in 35% of the cells of groups 1–4 at usage U(0.1, 0.7), Poisson counts. Kotliar's simulator is external (`github.com/dylkot/scsim`, `run_scsim.py`, used in `lib/cNMF/Extras/simulate_example_data.ipynb`; not cloned) and adds doublets and several activity programs. **It has a newer version, scsim2 (https://github.com/dylkot/scsim2); the user prefers it (2026-12-05).** Not read yet: check what it adds over scsim (e.g. donors or batches) before designing the donor layer. Ground truth per gene is in `geneparams` (`group{g}_DEratio`, `prog_gene`); usages in `cellparams`.
-  - **Gap: neither simulator has donors.** Pseudobulk needs a donor layer: per-donor cell-type proportions (e.g. Dirichlet) and per-donor activity prevalence/usage, then sum each donor's cells. That layer sets each program's between-donor visibility (design point a), so it is the main design choice of 4.1.
-  - Scale: `simulations.py` builds dense cells x genes pandas frames (default 250k x 25k, far too big here); scale down (fewer genes and cells per donor).
-  - Scoring: `run.py score` reads Saelens framework datasets (dataset conf, known-module JSON, permuted baseline `results/modeval_knownmodules/baseline.tsv`). Simulated data needs either those files (known modules = each identity program's DE genes + the activity genes; a permuted-module baseline) or a scratch scorer calling the framework's `modevalscorer` with our modules.
-  - From the PDFs and scsim2 (4.1, 2026-12-05):
-    - Kotliar sims: 15k cells, 13 identity + 1 activity program (30% of the cells of 4 types, usage U(0.1, 0.7)), 6% doublets, 25k genes, DE probability 2.5%, `diffexpdownprob = 0`, DE location 1.0 / 0.75 / 0.5 (noise levels), 20 replicates. Gene-level scoring: Pearson r between true and inferred GEP, r > 0.8 = recovered (Fig. 2b, d), plus sensitivity vs FDR for the activity genes. cNMF: sklearn NMF (random init, tol 1e-4, max_iter 400); l2-normalise; drop components with mean distance to their rho*R nearest neighbours > tau (rho 0.3, tau 0.03 for sims); k-means with K clusters; per-gene median; NNLS usage refit; then a refit of the programs on all genes (TPM). 2,000 overdispersed genes is a speed/noise trade-off, not a limit.
-    - CSI-GEP sims: the same Splatter scheme at 1M cells (40 types, one activity program in 35% of types 1–4); scored on cell assignments (MI, ARI, silhouette), not genes, so Kotliar's r is the gene-level precedent.
-    - scsim2 (MIT, numpy/pandas): any number of activity programs; truth in `spectra` (programs x genes) and `geneparams` `*.DEratio`; no donors or batches. Bug: `get_usages` overwrites `activity_pct`, so activity programs 2+ get the wrong prevalence.
-    - cNMF imports in the `clamp-analyses` env with `PYTHONPATH=ai-comp-exp/lib/cNMF/src`. The Saelens permuted baseline is `Modules.shuffle` of the known modules scored against the originals (`baseline_permuted`).
-- [x] 4.1 Plan (user, 2026-12-05). Idea: pseudobulk LVs recover single-cell *activity* programs (identity programs = cell-type proportions, which the manuscript already tests) when their usage varies between donors.
-- [x] 4.2 Simulation pilot (scratch: code `data/sc_programs/scratch/code/`, outputs `data/sc_programs/scratch/`; scsim2 cloned to `lib/scsim2` at a pinned commit).
-  - Sim: scsim2 gene parameters and count model, our donor layer instead of its usage step. 200 donors x 200 cells, 5,000 genes, 10 identity types (uniform base proportions), no doublets, DE location 1.0, `diffexpdownprob = 0`. Proportions ~ Dirichlet(alpha * p0): scenario `high` alpha = 10, scenario `none` exactly p0. A1: types 1–3, donor prevalence ~ Beta(mean 0.3, sd 0.15); A2: types 4–6, prevalence 0.3 for every donor; usage U(0.1, 0.7); prevalence independent of proportions. Visibility = between-donor SD of the donor's mean usage. 2 scenarios x 2 replicates (rep 1 training, rep 2 test).
-  - Bulk: sum each donor's cells, `preprocess.R` (counts; cutoffs as `pseudobulk.yaml`), fit CLAMPbase, PCA, NMF, ICA, ICA_paper at K {10, 15, 20, 30}, seed 0. Single-cell positive control (not ground truth): cNMF on the cells of rep 1 (2,000 overdispersed genes, K 12, 20 replicates, all-gene refit); no CSI-GEP and no K-selection test in the sim (user).
-  - Scoring: per program, best |r| between LV loadings and the true log-DE spectrum; aggregate F1rprr (Phase 3 adapter, both tails, our permuted baseline; known modules = DEratio > 1 genes kept by `preprocess.R`), training/test over K x cutoff. Controls: gene-shuffled LVs, true spectra as LVs, scenario `none`.
-  - Checks: donor-layer means/SDs; our baseline reproduces `baseline.tsv` and the 3.4a CLAMPbase K100 score on `synth_ecoli_regulondb`; input LV QC before scoring.
-  - Decision rule (fixed): build only if (1) cNMF recovers all 12 programs (r > 0.8) and true spectra score far above the null; (2) at least one bulk method recovers A1 (best |r| > 0.8) in `high`; (3) A2 and every program in `none` stay near the null; (4) test F1rprr range across methods > 1.0.
-  - Rule changes before any bulk fit (user, 2026-12-05): (1) uses Kotliar's measure (cNMF TPM spectra vs true spectra). (2) becomes A1 best |r| (LV vs true log DE) >= 0.8 x the oracle r: the same marker regression with the true usages, which reaches only 0.73–0.83 (A1 0.76). (3) uses only scenario `none` as the null; A2 in `high` is reported outside the rule, since its donor usage follows the type 4–6 proportions (SD 0.018, 0.0077 after regressing them out = the noise floor). Kill: (2) fails (bulk sees only proportions) or (4) fails (does not rank methods). Cost: under 1 h, a few GB RAM.
-- [x] 4.3 Decided (user, 2026-12-05): don't build the sim benchmark yet. First measure on OneK1K whether real activity programs vary between donors as much as the 2–4x sim levels (4.4a). Bulk LVs see an activity program only above a visibility threshold, so this is the cheapest test that could still kill Phase 4.
+Idea: bulk/pseudobulk LVs recover single-cell *activity* programs (identity programs = cell-type proportions, which the manuscript already tests) when their usage varies between donors. Background, design points (a)–(c) and reading notes: Implementation, "Phase 4 notes". Data: Key facts, "Module evaluation and single-cell programs".
+- Terms and fixed rules (from 4.3, still in force):
   - Terms: *visibility* = SD across donors of a program's donor mean usage (cNMF usage, rows normalised to sum 1) after regressing out the donor's cell-type proportions (OLS with intercept), i.e. the part bulk cannot get from composition. Sim levels: 0.019 (1x, fails rule 2), 0.040 (2x, passes only at a larger K), 0.088 (4.5x, passes; identity programs vary about 0.08 through proportions). *Oracle* = cNMF's marker regression with the true usages (r about 0.75 vs log DE).
   - K per program type (user, 2026-12-05): F1rprr summed over all known modules is driven by the identity programs (training picked K 10 everywhere and hid A1 at 2x). From now on, run training/test separately on the identity and the activity known modules (as Saelens score each known-module definition separately); the "best K" of the dose-response was post hoc (chosen on the test rep), not a valid choice.
-- [x] 4.4a OneK1K visibility check (scratch: code `data/sc_programs/scratch/code/`, outputs `data/sc_programs/scratch/onek1k/`).
-  - Idea: some real activity programs vary between donors beyond cell-type proportions about as much as the sim levels where bulk LVs recovered A1.
-  - Data (read only): `/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/zenodo/OneK1K_updated_14_celltypes_980_donors.h5ad` (2.9 GB; 1,266,401 cells x 32,738 genes; integer counts in `X`; obs `individual` (donor), `cell_label` (14 types), `pool` (batch), `nCount_RNA`). Read it with `backed="r"`: loaded whole it needs about 15 GB. It is the Zenodo release, not the manuscript's `PBMC_1k1k_raw.h5ad` on pico; fine for this check.
-  - Steps (each with its check):
-    1. Sim check of the visibility code: on `sim/high_r1`, use the existing cNMF fit (`fits/cNMF/run/run.usages.k_12.dt_0_1.consensus.txt`, rows normalised to sum 1). Match programs to the truth by spectra r, then compute visibility and the noise floor (step 4) from the cNMF usages and the true identities as cell types. *Check:* the cNMF A1 visibility is within about 20% of the truth (`donors.csv`, about 0.019); A2 and the identity programs sit at the floor.
-    2. Input QC: cells per donor (distribution; donors under 200), cells per type, UMI per cell, donors per pool. Then subsample up to 200 cells per donor (seed 0; about 196k cells) to `onek1k/cells.h5ad`.
-    3. cNMF on the subsample, as `code/cnmf_run.py` (2,000 overdispersed genes, 20 replicates, density threshold 0.1), at K {15, 20, 30} (activity programs often split off only at higher K), 8 workers. *Check:* the stability/error plot; the top genes of each program by eye (expect the 14 cell types, plus programs like interferon response, MHC-II, cell cycle; flag ribosomal/mito-only programs).
-    4. Visibility per program and K: donor mean usage (subsampled cells), regressed on the donor's cell-type proportions in the same subsample (13 types + intercept); residual SD. Noise floor: shuffle donor labels among cells within each cell type (keeps every donor's proportions, removes real donor effects), 20 shuffles, 95th percentile per program. Pool share: the fraction of the residual variance explained by `pool` (one-way, donors nested in pools).
-  - Step 1 result (2026-12-05; `code/visibility.py`, `sim/*/visibility_check.csv`): code right (true-usage A1 0.0187 = dose42), but cNMF usages read 0.53–0.57x the true usages (donor residual r 0.97), so the check "within 20%" fails on scale only. Calibrated (user): cNMF K 12 on the 2x / 4x sim cells gives A1 cNMF visibility 0.0101 / 0.0228 / 0.0446 at 1x / 2x / 4x (floor 0.0055–0.0078); A2 and identities 4–10 at the floor. **Rule thresholds are now in cNMF units: 0.023 (2x) replaces 0.04, and 0.010–0.023 (1x–2x) replaces 0.02–0.04.**
-  - Rule (fixed before running; thresholds restated in cNMF units above): a program is an *activity candidate* if its visibility is >= 0.04 (the 2x sim level), it is above its noise floor, pool explains < 50% of its residual variance, and its top genes are not only ribosomal/mito. **Build** (4.4b) if at least one candidate exists at any K. **Kill** Phase 4 if none do: real activity programs are below the level where bulk recovered A1 in the sim. If the only candidates are in 0.02–0.04 (between the 1x and 2x levels), report and decide with the user. Caveat: the thresholds come from the sim, whose program size and DE strength differ from real programs, so they are approximate.
-  - Steps 1–4 result (2026-12-06; Log): by the letter, two programs pass (a 90–97% ribosomal program; an S100A4/VIM/IL32 memory-T program at 0.025, K 15 only); by intent, a borderline result. The most donor-variable programs are technical (immediate-early JUNB/FOS, pool share 0.70; HNRNPH1, 0.89). Extra check (user): an ISG gene-set score (20 ISGs, only 5 among cNMF's 2,000 overdispersed genes, so cNMF missed it) has vis/floor 3.7 (sim A1 2x: 4.1; the IEG control reproduces cNMF's IEG program: 6.3 vs 7.4, pool 0.69 vs 0.70) and pool share 0.14. ISG is the one clean candidate.
-  - Step 5 (agreed with the user 2026-12-06): **ISG bulk pilot**. Idea: bulk LVs on OneK1K pseudobulk carry the proportion-independent donor ISG signal. Scratch, code `code/onek1k_bulk.py`, outputs `onek1k/bulk/`.
-    1. Pseudobulk from all 1.27M cells (backed, chunks): donor mean of per-cell CPM (as `build_pseudobulk.py`), donors with >= 400 cells (`min_cells`); `preprocess.R --input-scale cpm`, cutoffs from `pseudobulk.yaml` (mean 0.5, var 0.1). *Check:* donor count, genes kept, all 20 ISGs kept?
-    2. Targets per donor (all cells): ISG score (fraction of UMIs), IEG score, residualised on the 13 type proportions + intercept. Controls: IEG residual (positive: donor-variable, batch-driven); Mono C proportion (positive: the manuscript's composition result).
-    3. Fits, seed 0, K {15, 30}: CLAMPbase (B), NMF (B), ICA_paper (donor scores = least-squares projection of norm on its sources).
-    4. Score: per method and K, best |partial r| over LVs between LV donor scores and the ISG residual, both residualised on the proportions. Null: the same max over LVs with donor-permuted targets (100 permutations, 95th percentile). Also: ISGs among the top-100 genes of the best LV.
-  - Pilot rule (fixed before running): **pass** if any method x K has an LV with partial |r| >= 0.5 to the ISG residual, above its null. **Kill Phase 4** if none does. The positive controls must work (Mono C proportion and IEG residual each matched by some LV at |r| >= 0.5), or the pilot is inconclusive. Cost: pseudobulk about 5 min, fits about 10–15 min, a few GB RAM.
-  - Step 5 result (2026-12-06): **passes** (Log). At K 30 every method has an ISG LV (partial r 0.86–0.93, null95 about 0.10, all 20 ISGs in its top 100 genes); at K 15 none does (best 0.50). Controls pass (Mono C proportion r 0.95–0.99; IEG residual 0.73–0.89).
-  - Cost: subsample and QC a few minutes; cNMF 60 NMF runs on about 196k cells x 2,000 genes, about 1–2 h on 8 workers, peak about 30–50 GB RAM, under 10 GB disk; visibility seconds. Total about 2 h.
-- [ ] 4.4b (only if 4.4a passes) OneK1K (real single cells, already in the manuscript), with K chosen per program type: cNMF and CSI-GEP on the cells as ground truth. First report how well they agree (matched programs = trusted reference; programs found by one only scored separately), plus a marker-program reference per annotated cell type; then score the bulk methods on the OneK1K pseudobulk.
-  - First (user, 2026-12-06): rerun cNMF on the same subsample with the top 5,000 overdispersed genes (not hand-picked activity sets, to avoid biasing toward what we look for). Check: ISG comes out as its own program; which other activity programs appear (heat shock, hypoxia, MHC-II). About 15–30 min.
-- [ ] 4.4c (gate passed 2026-12-06: the 4.4a ISG pilot; user, 2026-12-06) The other manuscript single-cell datasets (`pseudobulk.yaml`): Perez2022 first (lupus PBMC: SLE gives a strong donor-variable interferon signature, close to a positive control), then Mathys2023 / Xiong2023 (brain; microglial states), Heart_Datar2026 and Lung_Sikkema2023 (expect heavy batch effects). Same visibility check (subsample, QC, cNMF, visibility, pool share), then the bulk pilot. Raw files are on pico (`/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/raw/`), not here: copy each one before its step.
-- [ ] 4.5 Consensus on the sim (design point c): Phase 3 builders and Phase 5 ensembles against the planted programs.
+- [x] 4.1 Plan (user, 2026-12-05): the idea above and steps 4.2–4.5.
+- [x] 4.2 Simulation pilot (scratch: code `data/sc_programs/scratch/code/`, outputs `data/sc_programs/scratch/`; scsim2 cloned to `lib/scsim2` at a pinned commit). Plan and rule changes: Implementation, "Step 4.2". Outcome: bulk LVs captured identity (= proportions) but not the activity program at 1x; at 2–4x donor visibility CLAMPbase matched the single-cell oracle, at a larger K (Log, 2026-12-05).
+- [x] 4.3 Decided (user, 2026-12-05): don't build the sim benchmark yet. First measure on OneK1K whether real activity programs vary between donors as much as the 2–4x sim levels (4.4a). Bulk LVs see an activity program only above a visibility threshold, so this is the cheapest test that could still kill Phase 4.
+- [x] 4.4a OneK1K visibility check (scratch `data/sc_programs/scratch/{code,onek1k}/`). Plan, rule and results: Implementation, "Step 4.4a"; Log, 2026-12-06. **Passed:** the most donor-variable cNMF programs are technical (immediate-early, batch-driven); an interferon (ISG) gene-set score is the clean candidate (about the 2x sim visibility, pool share 0.14), and the ISG bulk pilot found an ISG LV at K 30 in every method (partial r 0.86–0.93, null 0.10), none at K 15.
+- [ ] 4.4b OneK1K (real single cells, already in the manuscript), with K chosen per program type: cNMF and CSI-GEP on the cells as ground truth. First report how well they agree (matched programs = trusted reference; programs found by one only scored separately), plus a marker-program reference per annotated cell type; then score the bulk methods on the OneK1K pseudobulk.
+  - First (user, 2026-12-06): rerun cNMF on the same subsample with the top 5,000 overdispersed genes (not hand-picked activity sets, to avoid biasing toward what we look for). Add `--n-genes` to `code/cnmf_onek1k.py` and write to a new dir `onek1k/cnmf_g5000/` (the script hardcodes 2,000 genes and `name="run"`, so a plain rerun overwrites the 2,000-gene outputs). Check: ISG comes out as its own program; which other activity programs appear (heat shock, hypoxia, MHC-II). About 15–30 min (2,000 genes x 3 K took 14 min).
+  - Still to fix with the user: the idea, the kill rule, and how Z is scored (the 4.4a pilot scored donor scores B, not gene loadings Z): e.g. per-program r of LV loadings vs cNMF spectra (Kotliar's measure) and/or F1rprr with known modules = cNMF top genes.
+  - Lessons from 4.4a to build in: the bulk K grid must reach at least 30 (K 15 missed ISG in every method), with K chosen separately for identity and activity modules; label each reference program identity / activity / technical (immediate-early, ribo/mito, HNRNPH1-like, pool share >= 0.5) and score technical ones separately, since bulk LVs recover them too (IEG partial r 0.73–0.89); report pool share next to every recovery score (most programs 0.3–0.5, chance 0.08); compare gene-set scores with cNMF only by the unitless vis/floor ratio.
+  - CSI-GEP needs a new env (torch + torchnmf, GPU); none exists. State the setup and run cost before that sub-step.
+- [ ] 4.4c (user, 2026-12-06; its gate, the 4.4a ISG pilot, passed) The other manuscript single-cell datasets (`pseudobulk.yaml`): Perez2022 first (lupus PBMC: SLE gives a strong donor-variable interferon signature, close to a positive control), then Mathys2023 / Xiong2023 (brain; microglial states), Heart_Datar2026 and Lung_Sikkema2023 (expect heavy batch effects). Same visibility check (subsample, QC, cNMF, visibility, pool share), then the bulk pilot. Raw files are on pico (`/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/raw/`), not here: copy each one before its step.
+- [ ] 4.5 Consensus on the sim (design point c): Phase 3 builders and Phase 5 ensembles against the planted programs. Gate: only if the sim benchmark (deferred in 4.3) is built.
 
 ### Phase 5: Ensemble (consensus-index) clustering
-Before designing this phase (user, 2026-12-04): read cNMF (Kotliar 2019) and CSI-GEP (Liu 2025) in depth together with the user (papers and code in `ai-comp-exp/bib/{Kotliar2019,Liu2025}/`). Both build consensus programs from many NMF runs: cNMF filters outlier components, clusters components across runs and takes the cluster medians, and picks K by stability and error; CSI-GEP adds a scalable GPU NMF. Goal: keep what works in them and improve it with our ideas (e.g. the Phase 2 top-gene distance, split-half/LORO checks), then fix the 5.x steps. The same papers are read first for Phase 4.
-Diversity sources for the ensembles (user, 2026-12-05, from 3.5): combine fits that differ by seed, data (80% sample subsamples) and parameters (K; later each method's own parameters, the 3.5e review: CLAMP penalties and `max.U.updates`, NMF regularization / loss / init, ICA contrast and tolerance), alone and combined. 3.5 evidence (Saelens benchmark, hierarchical builders): seeds diversify only NMF (ICA_paper and CLAMPbase are near-identical across seeds); subsamples and K diversify every method; each source gave consensus gains on synthetic data (+0.4 to +2.8 test F1rprr) but none beat seed noise on real E. coli / yeast data. Scratch fits and code: `data/module_eval/scratch_consensus/`.
+Steps 5.1–5.6 below predate 3.5 and Phase 4 (written 2026-11-26 for ARCHS4 GPU k-means): replan before running. Inputs for the replan: cNMF / CSI-GEP (Implementation, "Phase 4 notes"; CSI-GEP = 3.5b subsamples + 3.5d K combined); keep what works in them and add our ideas (the Phase 2 top-gene distance, split-half/LORO checks); Design ideas 7–9; the `cev.py` ensemble plan (Implementation, "New files"); the Phase 5 config and rules (Implementation, "Config" and "Rules"); Pitfalls (k-means).
+Diversity sources (user, 2026-12-05, from 3.5): combine fits that differ by seed, data (80% sample subsamples) and parameters (K; later each method's own parameters: CLAMP penalties and `max.U.updates`, `multiplier` for CLAMPfull only; NMF regularization / loss / init; ICA contrast and tolerance), alone and combined. 3.5 evidence: seeds diversify only NMF (ICA_paper and CLAMPbase are near-identical across seeds); subsamples and K diversify every method; consensus gained on synthetic data but none beat seed noise on real E. coli / yeast data (Log, 2026-12-05). Scratch fits and code: `data/module_eval/scratch_consensus/`.
 - [ ] 5.1 k-means ensemble on the GPU (`km_full`), k-means only.
 - [ ] 5.2 Co-association, EAC average linkage, and agreement-vs-k with k selection.
 - [ ] 5.3 Build ensemble sets with replication filter, trim and the five combination functions.
@@ -162,11 +91,18 @@ Diversity sources for the ensembles (user, 2026-12-05, from 3.5): combine fits t
 - [ ] 6.3 (Later) Connect the chosen set to the `consensus.smk` downstream steps (projection, LINCS, GLS).
 - [ ] 6.4 Cleanup once everything else is done: remove the `00_reproduction` notebook (and its `.executed.ipynb`) and its `cev_report_00` rule, and drop it from the aggregate. Before that, move any number later notebooks cite (flag counts, set sizes) into `02_computational` or `04_summary`. Keep the `cev_reproduction` / `cev_zcache_check` rules: they are cheap, and they guard the inputs of every set.
 
-### Phase 7: GTEx extension (if 5-vs-5 split-half on ARCHS4 is too noisy)
+### Phase 7: GTEx extension (deferred: an optional generalization check; 5-vs-5 split-half on ARCHS4 is precise enough, Log 2026-11-27)
 - [ ] 7.1 Stage the GTEx inputs: TPM gct, FBM, canonical S124 and the existing 10 runs.
 - [ ] 7.2 Add a per-compendium `compendia.gtex.extra_seeds: [1008..1017]` in `consensus.yaml` (not global, so recount2's `CON_SEED_PATTERN` is unchanged), and make `con_seed_index` continue past `len(seeds)`.
 - [ ] 7.3 Fit the 10 extra runs and their noise screens with the existing `consensus_seed_full` / `consensus_model_noise` rules (48 GB, 8 threads each, two at a time). No `cev_export_run` for GTEx: consensus.smk already writes Z.csv, summary.csv and manifest.json.
 - [ ] 7.4 Add `compendia.gtex` to `consensus_eval.yaml`, deriving its 20 models from `con_models("gtex")` plus the extras and its paths from `con_model_dir` / `con_noise_dir`, then run the evaluation with a 10-vs-10 split-half.
+
+### Parked (not scheduled)
+- [ ] 3.4c Human datasets (GTEx, TCGA, SEEK): deferred (user, 2026-12-05) until consensus is shown worth continuing; part of Future idea 4.
+- [ ] 3.4d Paper z rule primary for every method + the LV QC in the pipeline; rescore every 3.4 fit (no refits; check how CoGAPS moves). With 3.6, when Phase 3 is written up.
+- [ ] 3.6 Notebook: per-method results and consensus vs single runs.
+- [ ] 3.5 build, only if consensus is kept (decided after Phase 4): consensus rules and config, plus the per-seed fix in `run.py summary` / `mev.train_test` (a setting is only (K, cutoff), so with several seeds the chosen setting and the score become the best seed's; run training/test per seed, then report the median and spread over seeds).
+- Loose end: MOFA-FLEX with the shuffled GO prior scores 1.63 (test F1rprr) on its gene-shuffled null; all others <= 1.08 (Log, 2026-12-05).
 
 ## Future ideas (assess later)
 
@@ -187,6 +123,8 @@ Found during Phase 3; none is changed in this branch.
    - `doCrossval = FALSE` with a prior that covers every gene (yeast GO) crashes with NaNs. Likely cause (not checked): `getVarMultiplier` takes the mean over an empty set of non-prior genes.
 
 ## Log
+
+Step numbers in older entries: renumbered 2026-12-02 (old Phases 3/4/5 are now 4/5/6, and 2.6 is now 5.1) and 2026-12-05 (Future idea 3 became Phase 4; old Phases 4/5/6 became 5/6/7, steps renumbered the same way: old 4.4 is 5.4, old 5.4 is 6.4, ...).
 
 - 2026-11-26: Explored the repo, the PhenoPLIER ensemble code and the ai-comp-exp data, then wrote this plan. Nothing executed yet.
 - 2026-11-26: Simplify pass on the plan: derive models/paths/top_n/ORA settings from existing config; one `{subset}` wildcard replaces the split-half/LORO rule variants; cached linkages, uint8 co-association, deduplicated ORA, `Z.npy` storage, `min_frac` replication, manifest.json export, GTEx via the existing consensus.smk chain.
@@ -418,7 +356,8 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
 1. Build a way to measure, computationally and biologically, how well any method combines LVs, and apply it identically to every set.
 2. Try consensus-index (ensemble) clustering as in PhenoPLIER: a k-means ensemble over many k and seeds, then a co-association matrix, then a consensus function, then choosing k by ARI agreement with the ensemble.
 3. Compare the new approach against Z_4reps and Z_6reps.
-4. If 10 ARCHS4 runs aren't enough, add GTEx runs.
+4. If 10 ARCHS4 runs aren't enough, add GTEx runs (answered 2026-11-27: they are; GTEx is an optional check, Phase 7).
+5. Since 2026-12-02: test methods and consensus against ground truth: known regulatory modules (Phase 3, Saelens et al.) and single-cell programs (Phase 4).
 
 ### Decisions made (2026-11-25)
 
@@ -462,7 +401,7 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
   - Hardware: 32 cores, 125 GB RAM, RTX 4090 with 24 GB.
 - **Local data and outputs.**
   - The ARCHS4 h5 exists at `../clamp-technical-artifacts/base/input/human_gene_v2.5.h5`. It isn't needed for this plan.
-  - Local `output/` uses an old layout and holds none of the consensus or noise outputs.
+  - Outputs: `output/03_model_biology/02_archs4/07_consensus_eval/` (cev) and `output/module_eval/` (mev); the legacy noise outputs are not here.
 - **Hard-coded run counts.** `cluster_metalv.py:127` prints "/10 models" (text only). In new code, express replication as `min_frac` of the runs in the compendium or run subset (min_models = ceil(min_frac × n_runs)), and keep an absolute `min_models` only for the two frozen reproduction sets. This covers split-half (5 runs), LORO (9) and GTEx (20) with one rule. Likewise, set the k grid relative to the median number of LVs per run.
 - **Metric review (2026-11-26, the 34 sets of step 2.2).** Spearman ρ across sets shows the 2.2 metrics collapse into three independent axes:
   - **Cohesion:** `mean_cos`, `min_cos`, `cos_to_consensus`, `jac_members`, `jac_to_consensus`, `iq` and `silhouette` correlate at 0.97–1.00.
@@ -530,6 +469,16 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
     - Consensus functions: EAC (single, complete or average linkage) and SCC (δ in 0.2–0.5).
     - Selection: ARI was chosen because AMI and NMI rise with k. They picked SCC and the top `ari_median` per k, and kept every k with `ari_median` ≥ the 75th percentile.
 
+- **Module evaluation and single-cell programs (Phases 3–4).**
+  - Saelens framework: clone in `lib/module-evaluation/code` (gitignored, commit pinned in `workflow/config/module_eval.yaml`), `data/` and `results/` symlinked to `data/module_eval/`; env `module-eval`. The permuted baseline is `Modules.shuffle` of the known modules (`results/modeval_knownmodules/baseline.tsv`). Single-run baseline scores: `output/module_eval/report/summary.csv`.
+  - Scratch: 3.5 consensus `data/module_eval/scratch_consensus/`; Phase 4 `data/sc_programs/scratch/` (`code/`, `sim/`, `onek1k/`). Sim: scsim2 cloned to `lib/scsim2` (pinned); its `get_usages` overwrites `activity_pct`, so activity programs 2+ get the wrong prevalence (we use our own donor layer).
+  - cNMF: env `clamp-analyses` with `PYTHONPATH=/home/miltondp/projects/pivlab/ai-comp-exp/lib/cNMF/src`. CSI-GEP code: `ai-comp-exp/lib/CSI-GEP` (no env yet). Papers and summaries: `ai-comp-exp/bib/{Kotliar2019,Liu2025}/`.
+  - OneK1K (4.4a): `/home/miltondp/projects/pivlab/other/lv-qtl-exploration/data/zenodo/OneK1K_updated_14_celltypes_980_donors.h5ad` (2.9 GB, Zenodo release, probably https://zenodo.org/records/18910121; 1,266,401 cells x 32,738 genes, integer counts in `X`; obs `individual`, `cell_label` (14 types), `pool` (75 batches, 9–14 donors each), `nCount_RNA`). Read it `backed="r"` (whole: about 15 GB). **Gene symbols (`var.GeneSymbol`) carry a leading space**: `onek1k/cells.h5ad` and every cNMF output keep it, `onek1k/bulk/` strips it; strip before matching, or every match fails silently.
+  - OneK1K scratch outputs: `onek1k/cells.h5ad` (196k cells, <= 200 per donor, seed 0), `onek1k/cnmf/` (2,000 genes, K 15/20/30, `top30_k*.csv`), `onek1k/visibility.csv`; pseudobulk `onek1k/bulk/prep/norm.csv` (979 donors with >= 400 cells x 13,158 genes); fits `onek1k/bulk/fits/{CLAMPbase,NMF,ICA_paper}/k{15,30}/`; `onek1k/bulk/pilot_scores.csv`.
+  - Bulk fits (pattern of `code/fits.sh`; N = norm.csv, O = output dir with `k.csv`): CLAMPbase `Rscript scripts/pseudobulk/clamp.R --norm N --k O/k.csv --base-dir O --full-dir O --model base --seed 0`; NMF `python scripts/pseudobulk/pca_nmf_ica.py --norm N --k O/k.csv --models-dir O --method NMF --flat-output --seed 0` (both `clamp-analyses`); ICA_paper `python data/sc_programs/scratch/code/icapaper.py --norm N --k K --seed 0 --out O` (`module-eval`). Pseudobulk: `code/onek1k_bulk.py pseudobulk`, then `scripts/pseudobulk/preprocess.R --input-scale cpm --mean-cutoff 0.5 --var-cutoff 0.1 --seed 123`.
+  - Other manuscript single-cell data (4.4c): on pico (`dbmila`; access above), raw `/pividori_lab/marc_projects/clamp-analyses/data/pseudobulk/raw/`, processed `.../data/pseudobulk/`; the manuscript's OneK1K is `raw/PBMC_1k1k/PBMC_1k1k_raw.h5ad` there. Marc's OneK1K Zenodo: https://zenodo.org/records/16649011. Not on this machine (`data/pseudobulk/` does not exist).
+  - Phase 4 terms: *visibility* and *oracle* are defined in Status, Phase 4; *floor* = its 95th percentile over 20 within-type donor-label shuffles; *pool share* = fraction of that residual variance explained by pool. cNMF usages read 0.53–0.57x the true sim usages, so thresholds are in cNMF units (`code/visibility.py`).
+
 ---
 
 ## Design ideas (for discussion)
@@ -538,17 +487,13 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
    - If a method finds real modules, consensus sets built from *disjoint* subsets of runs should agree: 5 vs 5 for ARCHS4, 10 vs 10 for GTEx with 20 runs.
    - Match the two sets with the Hungarian algorithm on cosine. Report the fraction matched at cos ≥ 0.9 and the median matched cosine.
    - Leave-one-run-out (LORO) gives a robustness score for each consensus LV.
-   - This is the main reason to add GTEx runs.
+   - Adopted in 2.4 (procedure: Implementation, "Step 2.4").
 2. **Semi-synthetic generator:** superseded 2026-12-02 by Phase 3.
 3. **Nulls calibrate the thresholds.**
    - Shuffling gene labels within each LV, per run, calibrates `min_cos`.
-   - Shuffling run labels while keeping clusters calibrates `min_models`: how many clusters span ≥ m runs by chance.
+   - Shuffling run labels while keeping clusters was meant to calibrate `min_models`; tried in 2.4, uninformative (Key facts, "Robustness").
 4. **Computational metrics, per set** (revised after the 2026-11-26 review; see Key facts):
-   - **Headline**, one metric per independent axis:
-     - size: `n_lvs`;
-     - fidelity: `overlap_to_consensus`, the share of a member's top-185 genes that are in the consensus's top-185, median over members;
-     - separation: `frac_redundant_c0.5`, the share of consensus LVs with another consensus LV at cos ≥ 0.5;
-     - `recall_c0.9`, the share of reproducible LVs with a consensus LV at cos ≥ 0.9.
+   - **Headline:** one metric per independent axis; the current list is `eval.headline` in `workflow/config/consensus_eval.yaml` (later additions: `recall_multi_c0.9`, split-half / LORO and biology columns; Log).
    - **Diagnostics** (in `per_cluster.csv` / `metrics.csv`, not headlined): member cosine (mean, min), `cos_to_consensus`, member top-gene Jaccard, purity (n_models / n_lvs), max cos / Jaccard to another consensus LV, and coverage of each run at cos ≥ t.
    - **Dropped:** Icasso Iq and silhouette (identical to cohesion here).
    - **Reproducible LV:** has a *reciprocal* best hit with cos ≥ 0.5 and top-gene Jaccard above the gene-permutation null's p99.9, in ≥ `ceil(min_frac × n_runs) − 1` other runs (min_frac 0.4). With 10 runs that is 3 other runs; in 5-run halves it is 1.
@@ -579,164 +524,95 @@ These are in `/home/miltondp/projects/pivlab/ai-comp-exp/data/clamp_archs4/`.
 
 ## Implementation
 
-### Phase 0 details
+### Phase 4 notes
 
-Steps 0.1–0.3 are done; the Log and Key facts record how (`data/clamp_archs4` is a symlink because `data/` is gitignored, which keeps the personal path out of tracked config).
+Proposed by the user on 2026-12-04. **Priority (user, 2026-12-05): run after 3.5, before human data; may become the preferred benchmark if it works.** The manuscript claims that B (sample scores, cell-type proportions) captures extra biology, but that evidence looks thin; this tests Z instead: do bulk LVs capture the gene programs present at the single-cell level? The pseudobulk single-cell datasets (`pseudobulk.yaml`: Brain_Mathys2023, Brain_Xiong2023, Heart_Datar2026, PBMC_1k1k, PBMC_Perez2022, Lung_Sikkema2023) give both the single cells (for the ground-truth GEPs) and the pseudobulk (for the methods); the raw single-cell files are on pico (Key facts). Tests the manuscript claim that bulk/pseudobulk LVs capture cell-level patterns (cell-type proportions and beyond). Learn gene expression programs (GEPs) on single cells (cNMF, Kotliar 2019; CSI-GEP, Liu 2025; papers and code in `ai-comp-exp/bib/`), sum the cells to per-donor pseudobulk, fit our methods, and score how well LVs recover the GEPs, reusing the Phase 3 adapter and F1rprr. Design points, with the user's notes:
+- (a) Bulk only sees between-donor variation, so score recovery against each GEP's visibility (between-donor variance of its total usage). First check: if most GEPs are flat across donors, this reduces to the manuscript's cell-type proportion test. *User: keep it, but unsure; it may assume too much about the methods applied to bulk.*
+- (b) cNMF/CSI-GEP programs are NMF output, which may favour NMF-like methods. Start with simulated data that has planted identity and activity programs (Kotliar's simulator; CSI-GEP `simulations.py`). Then run OneK1K (`PBMC_1k1k`) with a non-NMF reference next to cNMF (marker programs per annotated cell type). *User: true, but try it anyway. NMF is among the best methods at the single-cell level, and the key difference is that it sees the single-cell data, so its programs should match what happens at the cellular level much better. Agrees: the simulators first (confirmed 2026-12-05: start from the cNMF / CSI-GEP simulators).*
+- (c) cNMF's consensus step mirrors our metaLV builder, so this can also test consensus (Phase 3 builders, Phase 5 ensembles) against ground truth.
+- OneK1K sources: Key facts, "Module evaluation and single-cell programs". CSI-GEP on the GPU for the real data (agreed).
+- Reading notes for 4.1 (2026-12-05; papers read via their summaries, simulator code read; nothing run):
+  - Sources: summaries `/home/miltondp/projects/pivlab/ai-comp-exp/bib/{Kotliar2019,Liu2025}/*.md` (PDFs next to them); code `ai-comp-exp/lib/{cNMF,CSI-GEP}`. The notes below come from the summaries; the Methods were then read from the PDFs in 4.1 (additions in "From the PDFs" below).
+  - cNMF (Kotliar 2019): many NMF seeds on the same data, l2-normalise, drop outlier components (mean distance to the 30% nearest neighbours > tau), k-means, per-gene median; K by stability (silhouette) vs error. Preprocessing: 2,000 over-dispersed genes, unit-variance scaling, no log, no per-cell normalisation. Programs = identity (one cell type) and activity (across types, e.g. cell cycle, hypoxia). Caveats: rare cell types missed; donor/batch effects give donor-specific identity programs (islets), so batch-correct first.
+  - CSI-GEP (Liu 2025): GPU NMF (torchNMF, beta = 2), 100 runs per K in each of two independent data splits, over a range of K; keeps programs replicated across the splits (Jaccard test on top-x genes, graph communities), rank by an elbow on communities vs K. This is 3.5b (subsamples) + 3.5d (K) combined: relevant to Phase 5 too.
+  - Simulators: CSI-GEP `lib/CSI-GEP/simulations.py` (198 lines, numpy/pandas, self-contained; Splatter-like, parameters from Quadrato organoids): equal-sized groups (identity programs, 2.5% of genes DE per group), one activity program (1,000 genes) in 35% of the cells of groups 1–4 at usage U(0.1, 0.7), Poisson counts. Kotliar's simulator is external (`github.com/dylkot/scsim`, `run_scsim.py`, used in `lib/cNMF/Extras/simulate_example_data.ipynb`; not cloned) and adds doublets and several activity programs. **It has a newer version, scsim2 (https://github.com/dylkot/scsim2); the user prefers it (2026-12-05).** (Read in 4.1: no donors or batches.) Ground truth per gene is in `geneparams` (`group{g}_DEratio`, `prog_gene`); usages in `cellparams`.
+  - Neither simulator has donors: 4.2 added our own donor layer (Dirichlet proportions, per-donor activity prevalence), which sets each program's visibility (design point a).
+  - From the PDFs and scsim2 (4.1, 2026-12-05):
+    - Kotliar sims: 15k cells, 13 identity + 1 activity program (30% of the cells of 4 types, usage U(0.1, 0.7)), 6% doublets, 25k genes, DE probability 2.5%, `diffexpdownprob = 0`, DE location 1.0 / 0.75 / 0.5 (noise levels), 20 replicates. Gene-level scoring: Pearson r between true and inferred GEP, r > 0.8 = recovered (Fig. 2b, d), plus sensitivity vs FDR for the activity genes. cNMF: sklearn NMF (random init, tol 1e-4, max_iter 400); l2-normalise; drop components with mean distance to their rho*R nearest neighbours > tau (rho 0.3, tau 0.03 for sims); k-means with K clusters; per-gene median; NNLS usage refit; then a refit of the programs on all genes (TPM). 2,000 overdispersed genes is a speed/noise trade-off, not a limit.
+    - CSI-GEP sims: the same Splatter scheme at 1M cells (40 types, one activity program in 35% of types 1–4); scored on cell assignments (MI, ARI, silhouette), not genes, so Kotliar's r is the gene-level precedent.
+    - scsim2 (MIT, numpy/pandas): any number of activity programs; truth in `spectra` (programs x genes) and `geneparams` `*.DEratio`; no donors or batches. Bug: `get_usages` overwrites `activity_pct`, so activity programs 2+ get the wrong prevalence.
+    - cNMF env and `PYTHONPATH`: Key facts. The Saelens permuted baseline is `Modules.shuffle` of the known modules scored against the originals (`baseline_permuted`).
 
-4. (Done.) Export with `cev_export_run` (R, `clamp-analyses`; readRDS takes about 40 s and peaks at 12 GB, so the rule requests 16 GB). It writes `runs/S{seed}/{Z.csv, summary.csv, manifest.json}`. `manifest.json` uses the `fit_clampfull.R:217-226` keys (`samples` = ncol(B), `latent_variables`, `genes`) plus L2 and md5, so `cev_ora` can pass `--model-manifest` exactly like the existing metaLV ORA rules. No B.csv. All 10 rds files were saved by `fit_clampfull.R` after its conversions (Z is a data.frame with gene rownames, summary already has `LV`), so the export is plain `write.csv` and matches byte for byte.
-5. Build the GO BP gmt with the existing rule `generate_archs4_go_bp_gmt`.
+### Step 4.4a (done; see Log)
 
-### New files
+- Idea: some real activity programs vary between donors beyond cell-type proportions about as much as the sim levels where bulk LVs recovered A1.
+- Data: the Zenodo OneK1K h5ad (Key facts, "Module evaluation and single-cell programs"); not the manuscript's `PBMC_1k1k_raw.h5ad` on pico, fine for this check.
+- Steps (each with its check):
+  1. Sim check of the visibility code: on `sim/high_r1`, use the existing cNMF fit (`fits/cNMF/run/run.usages.k_12.dt_0_1.consensus.txt`, rows normalised to sum 1). Match programs to the truth by spectra r, then compute visibility and the noise floor (step 4) from the cNMF usages and the true identities as cell types. *Check:* the cNMF A1 visibility is within about 20% of the truth (`donors.csv`, about 0.019); A2 and the identity programs sit at the floor.
+  2. Input QC: cells per donor (distribution; donors under 200), cells per type, UMI per cell, donors per pool. Then subsample up to 200 cells per donor (seed 0; about 196k cells) to `onek1k/cells.h5ad`.
+  3. cNMF on the subsample, as `code/cnmf_run.py` (2,000 overdispersed genes, 20 replicates, density threshold 0.1), at K {15, 20, 30} (activity programs often split off only at higher K), 8 workers. *Check:* the stability/error plot; the top genes of each program by eye (expect the 14 cell types, plus programs like interferon response, MHC-II, cell cycle; flag ribosomal/mito-only programs).
+  4. Visibility per program and K: donor mean usage (subsampled cells), regressed on the donor's cell-type proportions in the same subsample (13 types + intercept); residual SD. Noise floor: shuffle donor labels among cells within each cell type (keeps every donor's proportions, removes real donor effects), 20 shuffles, 95th percentile per program. Pool share: the fraction of the residual variance explained by `pool` (one-way, donors nested in pools).
+- Step 1 result (2026-12-05; `code/visibility.py`, `sim/*/visibility_check.csv`): code right (true-usage A1 0.0187 = dose42), but cNMF usages read 0.53–0.57x the true usages (donor residual r 0.97), so the check "within 20%" fails on scale only. Calibrated (user): cNMF K 12 on the 2x / 4x sim cells gives A1 cNMF visibility 0.0101 / 0.0228 / 0.0446 at 1x / 2x / 4x (floor 0.0055–0.0078); A2 and identities 4–10 at the floor. Thresholds below are in these cNMF units.
+- Rule (fixed before running; thresholds in cNMF units after step 1): a program is an *activity candidate* if its visibility is >= 0.023 in cNMF units (the 2x sim level; 0.04 in true-usage units before the step-1 calibration), it is above its noise floor, pool explains < 50% of its residual variance, and its top genes are not only ribosomal/mito. **Build** (4.4b) if at least one candidate exists at any K. **Kill** Phase 4 if none do: real activity programs are below the level where bulk recovered A1 in the sim. If the only candidates are in 0.010–0.023 (between the 1x and 2x levels), report and decide with the user. Caveat: the thresholds come from the sim, whose program size and DE strength differ from real programs, so they are approximate.
+- Steps 1–4 result (2026-12-06; Log): by the letter, two programs pass (a 90–97% ribosomal program; an S100A4/VIM/IL32 memory-T program at 0.025, K 15 only); by intent, a borderline result. The most donor-variable programs are technical (immediate-early JUNB/FOS, pool share 0.70; HNRNPH1, 0.89). Extra check (user): an ISG gene-set score (`code/onek1k_isg.py`; gene-set scores are not in cNMF usage units, so compare by vis/floor: sim A1 cNMF 1.8 / 4.1 / 5.7 at 1x / 2x / 4x) (20 ISGs, only 5 among cNMF's 2,000 overdispersed genes, so cNMF missed it) has vis/floor 3.7 (sim A1 2x: 4.1; the IEG control reproduces cNMF's IEG program: 6.3 vs 7.4, pool 0.69 vs 0.70) and pool share 0.14. ISG is the one clean candidate.
+- Step 5 (agreed with the user 2026-12-06): **ISG bulk pilot**. Idea: bulk LVs on OneK1K pseudobulk carry the proportion-independent donor ISG signal. Scratch, code `code/onek1k_bulk.py`, outputs `onek1k/bulk/`.
+  1. Pseudobulk from all 1.27M cells (backed, chunks): donor mean of per-cell CPM (as `build_pseudobulk.py`), donors with >= 400 cells (`min_cells`); `preprocess.R --input-scale cpm`, cutoffs from `pseudobulk.yaml` (mean 0.5, var 0.1). *Check:* donor count, genes kept, all 20 ISGs kept?
+  2. Targets per donor (all cells): ISG score (fraction of UMIs), IEG score, residualised on the 13 type proportions + intercept. Controls: IEG residual (positive: donor-variable, batch-driven); Mono C proportion (positive: the manuscript's composition result).
+  3. Fits, seed 0, K {15, 30}: CLAMPbase (B), NMF (B), ICA_paper (donor scores = least-squares projection of norm on its sources).
+  4. Score: per method and K, best |partial r| over LVs between LV donor scores and the ISG residual, both residualised on the proportions. Null: the same max over LVs with donor-permuted targets (100 permutations, 95th percentile). Also: ISGs among the top-100 genes of the best LV.
+- Pilot rule (fixed before running): **pass** if any method x K has an LV with partial |r| >= 0.5 to the ISG residual, above its null. **Kill Phase 4** if none does. The positive controls must work (Mono C proportion and IEG residual each matched by some LV at |r| >= 0.5), or the pilot is inconclusive. Cost: pseudobulk about 5 min, fits about 10–15 min, a few GB RAM.
+- Cost (actual): subsample 30 s; cNMF K 15/20/30 x 20 replicates on 196k cells x 2,000 genes 14 min (8 workers); visibility seconds; pilot pseudobulk 1 min, preprocess 25 s, 6 fits 15 s.
 
-```
-scripts/consensus_eval/
-  README.md            staging steps, set naming, how to run
-  export_run.R         --rds --model --out-dir  → Z.csv, summary.csv, manifest.json
-  cev.py               library (numpy/scipy/pandas/sklearn; py3.11 + 3.13; no cuml at top level)
-  run.py               CLI subcommands: linkage, hier, eac, build, evaluate, compare, null,
-                       coherence, leakage, aggregate   (flags come from cev_flags)
-  kmeans_ensemble.py   cuML KMeans ensemble (gpu-kmeans env), optional PCA / gene bagging; reuse the
-                       seed scheme base_seed + k*1000 + rep and provenance() from
-                       scripts/archs4/projections/benchmark.py:21-31,169-186
-  tests/test_cev.py    unittest on toy data (load via importlib like tests/test_crispr_l1000.py)
-workflow/config/consensus_eval.yaml
-workflow/rules/consensus_eval.smk
-nbs/03_model_biology/02_archs4/06_consensus_eval/
-  00_reproduction.ipynb (temporary, removed in 5.4)  01_ensemble.ipynb  02_computational.ipynb  03_biological.ipynb  04_summary.ipynb
-```
+### Step 4.2 (done; see Log)
 
-Edits to existing files:
+- Sim: scsim2 gene parameters and count model, our donor layer instead of its usage step. 200 donors x 200 cells, 5,000 genes, 10 identity types (uniform base proportions), no doublets, DE location 1.0, `diffexpdownprob = 0`. Proportions ~ Dirichlet(alpha * p0): scenario `high` alpha = 10, scenario `none` exactly p0. A1: types 1–3, donor prevalence ~ Beta(mean 0.3, sd 0.15); A2: types 4–6, prevalence 0.3 for every donor; usage U(0.1, 0.7); prevalence independent of proportions. Visibility = between-donor SD of the donor's mean usage. 2 scenarios x 2 replicates (rep 1 training, rep 2 test).
+- Bulk: sum each donor's cells, `preprocess.R` (counts; cutoffs as `pseudobulk.yaml`), fit CLAMPbase, PCA, NMF, ICA, ICA_paper at K {10, 15, 20, 30}, seed 0. Single-cell positive control (not ground truth): cNMF on the cells of rep 1 (2,000 overdispersed genes, K 12, 20 replicates, all-gene refit); no CSI-GEP and no K-selection test in the sim (user).
+- Scoring: per program, best |r| between LV loadings and the true log-DE spectrum; aggregate F1rprr (Phase 3 adapter, both tails, our permuted baseline; known modules = DEratio > 1 genes kept by `preprocess.R`), training/test over K x cutoff. Controls: gene-shuffled LVs, true spectra as LVs, scenario `none`.
+- Checks: donor-layer means/SDs; our baseline reproduces `baseline.tsv` and the 3.4a CLAMPbase K100 score on `synth_ecoli_regulondb`; input LV QC before scoring.
+- Decision rule (fixed): build only if (1) cNMF recovers all 12 programs (r > 0.8) and true spectra score far above the null; (2) at least one bulk method recovers A1 (best |r| > 0.8) in `high`; (3) A2 and every program in `none` stay near the null; (4) test F1rprr range across methods > 1.0.
+- Rule changes before any bulk fit (user, 2026-12-05): (1) uses Kotliar's measure (cNMF TPM spectra vs true spectra). (2) becomes A1 best |r| (LV vs true log DE) >= 0.8 x the oracle r: the same marker regression with the true usages, which reaches only 0.73–0.83 (A1 0.76). (3) uses only scenario `none` as the null; A2 in `high` is reported outside the rule, since its donor usage follows the type 4–6 proportions (SD 0.018, 0.0077 after regressing them out = the noise floor). Kill: (2) fails (bulk sees only proportions) or (4) fails (does not rank methods). Cost: under 1 h, a few GB RAM.
 
-- `workflow/Snakefile`: add `configfile: "workflow/config/consensus_eval.yaml"` and `include: "rules/consensus_eval.smk"` **after** `consensus.smk`, because the new rules reuse the `con_*` helpers from `consensus.smk` (`con_models`, `con_model_dir`, and `con_noise_dir` for GTEx only) and globals from `archs4_crispercas.smk` (`A4_METALV_MODELS`, `A4_METALV_ORA`, `a4_metalv_ora_args`, `A4_CRISPERCAS_CFG`). For ARCHS4, `con_noise_dir` / `A4_METALV_TN` point at the noise dirs that were never found, so don't use them. Add a public `rule consensus_evaluation` at the bottom.
-- Don't add it to `all` or `archs4_biology` yet; doing so would make `all` depend on the external `.rds` files.
+### Files
 
-What to reuse:
+Built: `scripts/consensus_eval/{README.md, export_run.R, cev.py, run.py, tests/}`, `workflow/config/consensus_eval.yaml`, `workflow/rules/consensus_eval.smk` (included after `consensus.smk`, whose `con_*` helpers and the `archs4_crispercas.smk` globals it reuses; ARCHS4 `con_noise_dir` / `A4_METALV_TN` point at the noise dirs that were never found, so don't use them), notebook `nbs/03_model_biology/02_archs4/06_consensus_eval/00_reproduction.ipynb` (temporary; 6.4). Not in `all` or `archs4_biology` (that would make `all` depend on the external `.rds` files).
 
-- **`cluster_metalv.py`**: call its `cache` subcommand, and feed `cev_flags` output to `cluster --flags`. Don't edit it (see Key facts). Flags come from re-thresholding the legacy file, not from its `flags` or `noise` subcommands.
-- **Config globals and helpers** instead of new literals: model order `A4_METALV_MODELS`, top genes `A4_CRISPERCAS_CFG["top_n"]` (185), ORA `--top-pct {A4_CFG[ora][top_pct]}`, ORA databases `A4_METALV_ORA`.
-- **`scripts/archs4/coverage/run_ora.R`** (superseded by `cev.ora` for 2.3; its legacy tables are what `cev_bio_check` compares against): pass `--model-manifest`, and get the database arguments from `a4_metalv_ora_args(db)`. Use `--lv-subset` for ORA deduplication and size-matched subsets instead of writing subset Z files. Aggregate the results the way `consensus_ora_aggregate` (`consensus.smk:480`) does.
-- **`run_analysis.R --stage gene_level`** (superseded by `cev.gene_property_tests`, checked against the legacy `gene_flag`): use it for leakage, with `gene_properties.csv` symlinked. Its output already has r, `_FDR` and `_robust_z` columns for every test, so the variant without the robust-z rule is a column filter (|r| ≥ 0.2 and FDR < 0.2, the `TH` values at `run_analysis.R:39`), not a separate Python implementation.
-- **PhenoPLIER clustering code**: port it into `cev.py` with the fixes listed in Key facts.
-- **Hungarian matching**: `scipy.optimize.linear_sum_assignment`. The repo has no matcher besides the greedy one in `benchmark.py:49-62`.
+Still to add (Phases 5–6): `scripts/consensus_eval/kmeans_ensemble.py` (cuML KMeans ensemble, `gpu-kmeans`, optional PCA / gene bagging; reuse the seed scheme base_seed + k*1000 + rep and `provenance()` from `scripts/archs4/projections/benchmark.py:21-31,169-186`) and notebooks `01_ensemble` … `04_summary`. Port the PhenoPLIER clustering code into `cev.py` with the fixes in Key facts.
 
-`cev.py` contents (2.1 implemented loading/distance, hier, `replicated`, `median` and the metrics except `hungarian_match`; the rest lands with the step that first uses it):
+`cev.py`, Phase 5 parts still to write (the rest is built):
 
-- **Loading and distance:**
-  - `load_lvs(npz, flags)` returns `LVTable(X, models, lvs, genes)`; `Xn` is a lazy `cached_property`.
-  - `condensed_cosine_distance(Xn)`: an exact copy of `cluster_metalv.py:109-117`, so results stay identical. It's inline in `cluster_main`, so it can't be imported without editing that file. The reproduction test guards the copy.
 - **Clustering:**
-  - `hier_linkage(Xn, method)`, computed once per (noise_r2, linkage, run subset) and saved (n−1 × 4, tiny). `hier_partition(L, min_cos)` is then just `fcluster`, and every min_cos / min_models set reuses the same dendrogram.
   - `coassoc(partitions)`: every partition labels every LV, so the denominator is the scalar P (number of partitions). Accumulate co-membership counts in a dense uint8 matrix (P < 256; about 225 MB at n = 15k), and write 1 − count/P straight into the condensed float64 array in row blocks. Avoid per-partition sparse `H @ H.T`, whose nnz is Σ size² and blows up when one cluster is huge.
   - `eac(D, ks, method="average")`: one linkage, then `fcluster(maxclust=k)` for each k.
   - `eac_threshold`.
   - `compare_arrays`, and `agreement(ensemble, part)` returning ARI mean, median and SD (AMI optionally, on a subsample).
 - **Set building:**
-  - `replicated(labels, models, m)`.
   - `trim(labels, Xn, min_member_cos)`.
   - Combination functions: `median`, `run_median`, `mean_l2`, `medoid`, `rank1`.
-- **Metrics:** `top_genes(Z, n)` (n from `crispercas.top_n`), `cluster_metrics`, `redundancy`, `pool_best_hits`, `reproducible`, `coverage`, `summarize`, and `hungarian_match(Za, Zb)` (2.4). `iq_silhouette` is removed in 2.2b, and `assign_members` was dropped.
-- **Robustness:** `run_subsets(models, n_splits, seed)` (full, half{i}{a,b}, loro_{model}), `compare_sets` (Hungarian match for split-half, per-LV recovery for LORO), `gene_perm_null`, `label_perm_null`. Subset sets are built by the normal set rules, not inside these functions.
 - **Storage:** sets store `Z.npy` (float32) plus `lvs.csv`. Write a CSV only where R needs it (`run_ora.R`, `run_analysis.R`).
 
-### Step 2.2b: metric revision (done; see Log)
+### Steps 2.2b and 2.2c (done; see Log)
 
-- **`cev.pool_best_hits`** also returns the best-hit index for each (LV, other run), so reciprocity can be checked: LV a's best hit b in run B has a as its best hit in run A. It also returns the top-gene Jaccard of each best-hit pair.
-- **`cev.jaccard_null(B, runs, pairs, seed)`** shuffles the gene order within every top-gene row of run b and takes the best-hit Jaccard of each run-a LV, over `null_pairs` run pairs chosen by `null_seed`. It returns the `jac_null_q` quantile.
-- **Outputs:** `cev_pool_hits` writes `hits`, `arg`, `jac`, `runs` and pool keys to `best_hits.npz`, plus `null.json` (threshold, quantiles, pairs, seed).
-- **`cev.reproducible(hit_stages(...)["cos_reciprocal_jaccard"], m)`** = ≥ m − 1 other runs where the hit is reciprocal, cos ≥ `cos`, and Jaccard > the null threshold. m = `ceil(min_frac × n_runs)`.
-- **Per-cluster metrics:**
-  - Add `overlap_to_consensus`: |top(member) ∩ top(consensus)| / |top(member)|, the mean over members per consensus LV. Members with fewer than 185 positive genes use their own size.
-  - Drop `jac_to_consensus`, `iq` and `silhouette`, and remove `iq_silhouette` and its test.
-  - Keep `cos_to_consensus` as a diagnostic: it becomes the non-circular check for the 2.2c sets.
-- **Headline table:** `cev_aggregate` also writes `report/headline.csv`, with the set parameters plus the `eval.headline` columns.
-- **Tests:** reciprocity on a hand-built case where a broad LV is the non-reciprocal best hit of two specific ones; the Jaccard null on a toy (shuffled rows give a small threshold); and `overlap_to_consensus` on hand-made sets.
-- **Run:** `cev_pool_hits`, `cev_evaluate` and `cev_aggregate`; the rest of the chain also reruns because `run.py` changed (about 3 min).
-- **Check:** `n_reproducible` ≈ 7,981. The exploration used null seed 0 (Jaccard null p99.9 0.031); the configured `null_seed` may move the count slightly. Record the new headline table in the Log.
+2.2c distance: 1 − Jaccard of each LV's top-185 positive genes (`cev.top_genes`), and 1 when the union is empty (an LV with no positive loadings); consensus = median of raw loadings, as for `hier_*`. Set names: `topj_{linkage}_j{min_jac*100:03d}_f{min_frac*10:02d}_r{r2*100:03d}_{combine}` (`cev_topj_name()`, next to `cev_hier_name()`).
 
-### Step 2.2c: hierarchical clustering on top-gene overlap (done; see Log)
-
-The plan below was written 2026-11-27, after 2.2b, and was run as written.
-
-**Idea.** Use the same hierarchical machinery as the `hier_*` sets, with one change to the distance: 1 − Jaccard of the LVs' top-185 positive-gene sets (`cev.top_genes`, the `run_ora.R` selection), instead of 1 − cosine of raw loadings. The consensus is still the median of raw loadings, and the evaluation rules are unchanged.
-
-**Grid** (`grids.topj` in `consensus_eval.yaml`, 40 sets):
-```yaml
-topj: {linkage: [complete, average], min_jac: [0.05, 0.1, 0.15, 0.2, 0.3],
-       min_frac: [0.3, 0.4, 0.5, 0.6], noise_r2: [0.15], combine: [median]}
-```
-- Why these values (2.2b, Key facts "Single-gene-dominated LVs"):
-  - The null maximum is 0.036, so 0.05 is the loosest cut that is still above chance.
-  - Reciprocal cos ≥ 0.5 hits have Jaccard p25 0.14, p50 0.25 and p75 0.40.
-  - Even cos ≥ 0.9 pairs have a median Jaccard of only 0.42. Complete linkage requires *every* pair to clear the cut, so complete at 0.2–0.3 will probably give very small sets. Average linkage is more forgiving.
-- After the run, keep the cuts whose set sizes fall in the cosine grid's range (about 300–1,700 LVs). Drop the cuts that give tiny sets from the grid, and record that in the Log. Don't tune beyond that.
-- Name: `topj_{linkage}_j{min_jac*100:03d}_f{min_frac*10:02d}_r{r2*100:03d}_{combine}`, e.g. `topj_average_j010_f04_r015_median`. Add `cev_topj_name()` next to `cev_hier_name()` with the same assert on min_frac, and expand `grids.topj` into `CEV_SETS` in the same loop.
-
-**Code changes:**
-- `cev.py`:
-  - `condensed_jaccard_distance(B)`: same layout and 256-row blocks as `condensed_cosine_distance`.
-    - Intersections come from a float32 matmul of the boolean rows; float32 is exact for counts up to 185.
-    - union = |a| + |b| − intersection.
-    - The distance is 1 − inter/union, and **1 when union = 0** (an LV with no positive loadings). Check how many pool LVs have fewer than 185 positive genes, or none, and log it.
-    - Use a sparse `B @ B[block].T` if the dense version is slow. B has about 185 nonzeros per row out of 18,423.
-  - `hier_linkage(X, method)` is unchanged. Add `hier_linkage_jac(B, method)` and keep the cosine path untouched, so the two reproduce sets stay bit-identical.
-  - `hier_partition(L, min_sim)`: rename the argument only. It is still `fcluster(t=1 − min_sim)`.
-- `run.py`:
-  - `linkage` gains `--dist {cos,jac}` and `--top-n`. For `jac`, it builds `B = top_genes(pool.X, top_n)` and stores `dist` in the npz.
-  - `hier-set` takes the cut from `p["min_cos"]` or `p["min_jac"]` according to `p.get("dist", "cos")`. It asserts that the linkage npz's `dist` matches.
-  - `headline.csv` picks up `dist` and `min_jac` automatically (`CEV_SET_PARAMS` is derived from the `CEV_SETS` keys).
-- `consensus_eval.smk`:
-  - Every set definition in `CEV_SETS` gets a `dist` key: `cos` for the reproduce and `hier` sets, `jac` for `topj`. Existing set names don't change.
-  - The linkage path becomes `linkage/r{r2}/{dist}_{linkage}/{subset}.npz`, with a `dist` wildcard constrained to `cos|jac`. `cev_linkage` passes `--dist {wildcards.dist} --top-n {A4_CRISPERCAS_CFG[top_n]}`, and `cev_hier_set` builds the path from `CEV_SETS[wc.set]["dist"]`.
-  - The cosine linkages move to `cos_*`, so the whole chain reruns (about 2 min). Delete the old `linkage/r*/{complete,average}/` dirs after the run.
-- No rule edits are needed for evaluation or aggregation: `cev_evaluate` and `cev_aggregate` expand over `CEV_SETS`, so the topj sets join `metrics_all.csv` and `headline.csv` automatically.
-
-**Tests** (`scripts/consensus_eval/tests/test_cev.py`):
-- `condensed_jaccard_distance` equals `pdist(B, "jaccard")` on boolean toys. The toys need several blocks (set `BLOCK` small or use n > 256) and include one all-False row, where we expect 1. Note that scipy gives 0 there, so compare that row separately.
-- A planted-module toy: the jac linkage recovers the modules at a cut between the within-module and between-module Jaccard.
-
-**Run:**
-- Dry run `consensus_evaluation`. Expect only `cev_*` jobs: 5 linkages (3 cos at their new paths, 2 jac), 74 `cev_hier_set`, 74 `cev_evaluate`, plus the checks and the aggregate.
-- Do the real run. Record the time and peak memory of a jac linkage in Pitfalls, next to the cosine figure of about 12 s.
-
-**Review with the user (and record in the Log):**
-- Set sizes over the grid, and which cuts land in 300–1,700.
-- Compare at matched `n_lvs` against the `hier_*` sets: pair each topj set with the hier set of the same linkage closest in size, or plot each headline metric against `n_lvs` by family. Look at:
-  - `frac_single_gene`: is it lower than the cosine sets' 0.44–0.63? This is the main question.
-  - `frac_redundant_c0.5`: is it lower at equal size?
-  - `recall_c0.9`: does it change? It is cosine-based, so it is the independent check here.
-  - `median_cos_to_consensus` and `median_mean_cos`: the non-circular cohesion check for Jaccard-built sets. `median_overlap_to_consensus` is now partly circular.
-- Informativeness: Spearman ρ of the headline metrics within the topj family, and whether overlap and cosine cohesion come apart there (they had ρ 0.99 for the cosine sets).
-- How many of Z_4reps' consensus LVs have a close topj counterpart (cos ≥ 0.9) in the size-matched topj set, and what the unmatched ones look like (`top1_share`).
-- Then tick 2.2c, add a Log line, and update Key facts. Split-half (2.4) and biology (2.3) then apply to the topj sets like every other set.
-
-### Step 2.4: split-half and LORO (next; runs before 2.3)
-
-Moved ahead of 2.3 on 2026-11-27, after the 2.2c review. Not run yet. Present a plan for it first (working style); the procedure is already sketched in Design ideas 1 and 3, "Rules" and "Split-half and LORO procedure" below.
+### Step 2.4: split-half and LORO (done; see Log)
 
 **Why it goes first.**
 - **It is the agreed main score, and nothing else can settle cosine vs top-gene.** The 2.2 metrics are either size-driven (coverage, recall), circular for one family (cohesion: cosine for `hier_*`, top-gene overlap for `topj_*`), or biased by single-gene LVs (`recall_c0.9` rewards recovering them). After 2.2c the two families trade off (topj: far fewer single-gene LVs; hier: higher recall at Z_4reps' size), and there is no neutral metric to break the tie. Split-half asks directly whether a method's consensus LVs come back when it is run on disjoint runs, and it applies identically to every family, including the Phase 5 ensembles.
 - **It shrinks the grid before the expensive step.** 2.3 runs `run_ora.R` on 4 databases plus leakage and coherence. Running it on all 74 sets is wasteful when 2.4 can leave a few candidates per family. ORA is deduplicated by top-gene set, but the grid sets still differ enough that the union is large.
-- **It decides Phase 7 early.** If 5-vs-5 halves on ARCHS4 are too noisy to rank methods, the fix is 10 extra GTEx fits (48 GB, 8 threads each). That's the biggest compute decision left, so it should be made before more analysis is built on ARCHS4 alone.
+- **It decides Phase 7 early.** If 5-vs-5 halves on ARCHS4 are too noisy to rank methods, the fix is 10 extra GTEx fits (48 GB, 8 threads each). (Answered: 5-vs-5 is precise enough; Phase 7 deferred.)
 - **It is cheap and needs no new inputs.** It reuses `cev_linkage` / `cev_hier_set` through the `{subset}` wildcard (`CEV_SUBSETS`, today only `full`). A 5-run half has about 7.5k LVs, so each linkage costs about a quarter of the full one.
-- **The label-permutation null calibrates `min_frac`.** Shuffling run labels while keeping clusters gives the number of clusters spanning ≥ m runs by chance. That number would justify (or prune) the `min_frac` axis of both grids before 2.3 and Phase 5 inherit it.
-
-**Settle with the user before running.**
-- **Scale.** With `split_half.n_splits: 10` there are 20 halves plus 10 LORO subsets, i.e. 30 subsets. That's 150 linkages (5 dist × linkage × r2 combinations) and 2,220 set builds. Each build reloads `Z_all.npz`, so this may take about an hour. Options: start with n_splits 5, build only the `full` set's family (not the reproduce sets), or build every cut of a subset in one job.
-- **Reproduce sets.** `cl_c050_m4_r015` has the same metrics as `hier_complete_c050_f04_r015_median`, so leave it out of the subsets (an absolute `min_models` 4 means something else in a 5-run half). `cl_c050_m6_r025` (r2 0.25) has no grid twin. Either skip it, or add a `hier_complete_c050_f06_r025` twin.
-- **Score.** Hungarian match of half a vs half b (`scipy.optimize.linear_sum_assignment`). Report the fraction matched at cos ≥ 0.9 and the median matched cosine, **plus the matched top-gene Jaccard**, so that neither family is scored only in its own metric. LORO: each full-set consensus LV's recovery rate at cos ≥ 0.9 across the 10 leave-one-out sets.
-- **Stratify by single-gene.** A single-gene LV probably reproduces easily, because the same hub gene recurs in every run, so split-half could favor the cosine sets for the reason 2.2c set out to fix. Report split-half separately for single-gene and multi-gene consensus LVs (`top1_share > eval.single_gene`), in the same way as `recall_multi_c0.9`.
-- **Size.** Match rates depend on set size, so compare at matched `n_lvs` as in 2.2c.
+- **The label-permutation null calibrates `min_frac`.** Shuffling run labels while keeping clusters gives the number of clusters spanning ≥ m runs by chance. That number would justify (or prune) the `min_frac` axis of both grids before 2.3 and Phase 5 inherit it. (Result: uninformative; Key facts, "Robustness".)
 
 **Decisions (user, 2026-11-27).**
 - **10 splits, batched builds.** 30 subsets (`half{0..9}{a,b}`, `loro_{model}`) plus a `geneperm0` pseudo-subset. Halves are seeded draws of 5-run combinations that contain the first model, so no split is drawn twice. Subset sets are built by one `cev_subset_sets` job per (r2, dist, linkage, subset), which loads the cache once and writes every cut of that dendrogram to `subsets/r{r2}/{dist}_{linkage}/{subset}/{set}/`. `cev_hier_set` stays `full`-only and unchanged.
 - **Reproduce sets** are not rebuilt on subsets. Z_6reps gets a grid twin instead, `hier_complete_c050_f06_r025_median` (a second `grids.hier` entry). `cev_set_check` checks each reproduce set's twin (`hier_complete_c050_f04_r015_median` too) against the `cluster_metalv.py` output.
-- **Gene-permutation null: 1 permutation** (`geneperm0`: all runs, gene order shuffled within every pool LV, through the same linkage and set rules; expect about 0 kept clusters). The run-label null (`eval.null`) does the calibration. It shuffles run labels over the full dendrogram's cut and counts clusters that span ≥ m runs.
+- **Gene-permutation null: 1 permutation** (`geneperm0`: all runs, gene order shuffled within every pool LV, through the same linkage and set rules; expect about 0 kept clusters). The run-label null (`eval.nulls`) was meant to do the calibration; it turned out uninformative (Key facts, "Robustness"). It shuffles run labels over the full dendrogram's cut and counts clusters that span ≥ m runs.
 - **Scores** (`cev_compare` → `sets/{set}/eval/{split_half,loro,robust}.csv`):
   - **Split-half.** Hungarian match on cosine. `sh_share_c0.9` = the share of LVs in both halves whose partner has cos ≥ `match_cos` (= matched pairs / mean size). Also the median paired cosine and top-gene Jaccard. Each of these is reported for all, single-gene and multi-gene LVs (the LV's own `top1_share`), as mean and SD over the 10 splits.
   - **LORO.** Each full-set LV's share of the 10 leave-one-out sets with a best cos ≥ `match_cos`.
-- **min_frac collapses in 5-run halves.** `resolve_min_models` gives 2, 2, 3, 3 for min_frac 0.3, 0.4, 0.5, 0.6, so in split-half f03 = f04 and f05 = f06. LORO (9 runs) gives 3, 4, 5, 6, the same as full. So split-half ranks (linkage, cut) at 2 or 3 runs, and LORO is what separates min_frac.
+- **min_frac collapses in 5-run halves** (Key facts, "Robustness"): split-half ranks (linkage, cut) at 2 or 3 runs, and LORO (9 runs) separates min_frac.
 
-### Step 2.3: biological metrics (ORA half, then GSEA half)
+### Step 2.3: biological metrics (ORA)
 
 Approved plan, 2026-11-30.
 
@@ -752,11 +628,11 @@ Approved plan, 2026-11-30.
 
 **Metrics** (all / single-gene / multi-gene LVs): share annotated with its gene-shuffled null, median best -log10 p, share strong (p < 1e-10), terms per LV, distinct best terms, mutual-best LV–term pairs, % terms recovered (saturated, not headlined); **yield** (number of strong LVs, and share of `n_lvs`); consensus minus median-of-members best -log10 p; member coherence (pairwise Jaccard, held-out bp hits and in-sample CLAMP pathways, with a shuffled-member null); leakage. `bio/runs/baseline.csv` scores the 10 runs' own LVs the same way.
 
-**GSEA half (done 2026-11-30, results in the Log; dropped and its code deleted on 2026-12-02, user).** `fgsea` in its own env with a pinned revision >= 1.37.1 (tied gene sets, p-values near ES = 1); `clamp-analyses` keeps 1.32.2, which clusterProfiler and the CRISPR step use. Benchmark: calibration on shuffled LVs, replicability over reciprocal-best-hit run pairs, planted terms (two patterns), hub sensitivity, cost; then the shortlist. Pilot (16 Z_4reps LVs, 1.32.2): with `gseaParam = 0` and zero loadings left in gene-name order every shuffled LV was 'annotated'; random tie order fixed that. Pilot numbers are hypotheses; the benchmark uses other LVs.
+GSEA (`fgsea`) was benchmarked against ORA on 2026-11-30, did not beat it, and was dropped (user, 2026-12-02; code in commit f0ce10d; Log).
 
-### Config: `workflow/config/consensus_eval.yaml` (sketch)
+### Config: `workflow/config/consensus_eval.yaml`
 
-Only what is genuinely new goes here. The rules derive the rest:
+The file is the reference for everything built. Only what is genuinely new goes there; the rules derive the rest:
 - model order: `A4_METALV_MODELS`
 - noise flags: `consensus_eval.compendia.archs4.legacy_flags` (legacy file; `con_noise_dir` isn't available locally)
 - gene properties: `consensus_eval.compendia.archs4.gene_properties` (legacy file; used only for leakage)
@@ -764,31 +640,12 @@ Only what is genuinely new goes here. The rules derive the rest:
 
 This keeps the plan from adding a third hand-synced copy of the seeds and paths.
 
+Phase 5 keys, not in the yaml yet (sketch):
+
 ```yaml
-consensus_eval:
-  root: output/03_model_biology/02_archs4/07_consensus_eval   # {root}/{compendium}/...
-  notebooks: nbs/03_model_biology/02_archs4/06_consensus_eval
-  compendia:
-    archs4:
-      rds: data/clamp_archs4/CLAMPfull_canonical_seed{seed}.rds
-      md5: data/clamp_archs4/MD5SUM.txt
-      legacy_flags: data/legacy_archs4/consensus_6reps/noise_flags.csv
-      gene_properties: data/legacy_archs4/noise_inputs/gene_properties.csv
-      reference_dir: data/legacy_archs4/canonical_{model}   # export check (staged con_ref model)
-  reproduce:   # frozen legacy sets: absolute min_models, checked against the external Z
-    cl_c050_m4_r015: {linkage: complete, min_cos: 0.5, min_models: 4, noise_r2: 0.15,
-                      external: data/clamp_archs4/consensus/Z_4reps.csv,
-                      members: data/legacy_archs4/consensus_4reps/mgm_mapping.csv}
-    cl_c050_m6_r025: {linkage: complete, min_cos: 0.5, min_models: 6, noise_r2: 0.25,
-                      external: data/clamp_archs4/consensus/Z_6reps.csv,
-                      members: data/legacy_archs4/consensus_6reps/mgm_mapping.csv}
-  grids:       # the .smk expands each grid into set names and the {set} wildcard constraint
-    hier:     {linkage: [complete, average], min_cos: [0.4, 0.5, 0.6, 0.7],
-               min_frac: [0.3, 0.4, 0.5, 0.6], noise_r2: [0.15], combine: [median]}
-    ensemble: {ensemble: [km_full, km_pca256], k: [auto], min_frac: [0.4], noise_r2: [0.15],   # not in the yaml yet
+  grids:
+    ensemble: {ensemble: [km_full, km_pca256], k: [auto], min_frac: [0.4], noise_r2: [0.15],
                min_member_cos: [0.3], combine: [median, run_median, mean_l2, medoid, rank1]}
-    topj:     {linkage: [complete, average], min_jac: [0.05, 0.1, 0.15, 0.2, 0.3],   # 2.2c, not in the yaml yet
-               min_frac: [0.3, 0.4, 0.5, 0.6], noise_r2: [0.15], combine: [median]}
   ensembles:   # pure k-means; hierarchical cuts are merged in cev_eac from the CPU linkages
     km_full:   {pca: null, k: [250, 500, 750, 1000, 1250, 1500, 1750, 2000, 2500, 3000],
                 seeds: 5, base_seed: 20261125, max_iter: 300, feature_fraction: 1.0}
@@ -796,46 +653,23 @@ consensus_eval:
                 seeds: 5, base_seed: 20261125, max_iter: 300, feature_fraction: 1.0}
   hier_cuts: {linkage: [complete, average], min_cos: [0.3, 0.4, 0.5, 0.6, 0.7]}   # added to ensembles in eac
   consensus: {method: eac_average, k: [600, 800, 1000, ..., 3000], select: ari_median}
-  eval: {pool_r2: 0.15, cos_thresholds: [0.5, 0.7, 0.9], match_cos: 0.9,
-         reproducible: {cos: 0.5, min_frac: 0.4, jac_null_q: 0.999, null_pairs: 3, null_seed: 3},
-         headline: [n_lvs, median_overlap_to_consensus, frac_redundant_c0.5, recall_c0.9],
-         split_half: {n_splits: 10, seed: 1}, loro: true, null: {n_perm: 3, seed: 2}}
-  resources: {export: {mem_mb: 32000, runtime: 120}, ensemble: {mem_mb: 16000, gpu: 1, runtime: 600},
-              set: {mem_mb: 12000, runtime: 60}, eval: {mem_mb: 12000, runtime: 120}}
+  resources: {ensemble: {mem_mb: 16000, gpu: 1, runtime: 600}}
 ```
 
 Set names come from the grid values, for example `hier_complete_c050_f04_r015_median`, so a name can't contradict its parameters. Use only the resource keys that every profile already defines (`mem_mb`, `runtime`, `gpu`). A hierarchical build peaks at about 5 GB (`crispercas_metalv_cluster` requests 16 GB), so 12 GB leaves room. Raise it only where a measurement shows the need. ORA rules use `ora_slots` and `ora_mem_mb`, like `archs4_coverage.smk:365`.
 
 ### Rules: `workflow/rules/consensus_eval.smk` (prefix `cev_`)
 
-`{subset}` is `full`, `half{i}{a,b}` or `loro_{model}`, from `run_subsets()`. Split-half and LORO sets go through exactly the same rules as the full sets.
+The file is the reference for the built rules (export, zcache, flags, reproduce, linkage, hier/topj sets, subset sets, evaluate, compare, nulls, bio, aggregate, reports). Phase 5 rules to add:
 
 ```
-cev_export_run (R)            ancient(rds) -> runs/{model}/Z.csv, summary.csv, manifest.json
-cev_zcache                    runs/*/Z.csv -> Z_all.npz            (cluster_metalv.py cache, A4_METALV_MODELS order)
-cev_zcache_check              Z_all.npz keys vs ancient(legacy noise_flags.csv) -> checks/zcache.ok
-cev_flags                     ancient(legacy noise_flags.csv) -> noise/flags_r{r2}.csv  (re-threshold technical_joint)
-cev_reproduce_set             Z_all + flags -> reproduce/{set}/{metaZ.csv, cluster_summary.csv, ...}
-                              (unchanged cluster_metalv.py cluster; the reference that cev_hier_set must match)
-cev_linkage                   Z_all + flags -> linkage/r{r2}/{dist}_{linkage}/{subset}.npz  (dist cos|jac from 2.2c; one dendrogram, shared by all cuts)
-cev_hier_set                  linkage + Z_all -> sets/{set}/{subset}/{Z.npy, lvs.csv, members.csv, meta.json}
-cev_reproduction              reproduce/{set} vs ancient(external Z, legacy members) -> report/reproduction/{set}.csv
-                              (fails unless max|ΔZ| < 1e-6, names equal and member sets equal)
 cev_ensemble     [gpu-kmeans, gpu=1]  Z_all + flags -> ensembles/{ens}/{subset}/partitions.npz   (k-means only)
 cev_eac                       partitions + hier cuts from cev_linkage
                               -> ensembles/{ens}/{subset}/{agreement_by_k.csv, consensus_partitions.npz, selected_k.txt}
 cev_ensemble_set              -> sets/{set}/{subset}/...   (replication filter -> trim -> combine; CPU)
-cev_evaluate                  sets/{set}/full -> sets/{set}/eval/{metrics.csv, per_cluster.csv, coverage.csv}
-cev_compare                   sets/{set}/{half*,loro_*} -> sets/{set}/eval/{split_half.csv, loro.csv}   (one CPU rule)
-cev_null                      -> null/{gene_perm,label_perm}_r{r2}.csv
-cev_bio_terms                 ORA databases -> bio/terms.npz   (terms x genes, read once)
-cev_bio_check                 cev.ora vs legacy run_ora.R tables, gene_flag vs legacy flags -> checks/bio.ok
-cev_bio_runs                  ORA of every run LV -> bio/runs/{run_lvs.npz, baseline.csv}
-cev_bio                       sets/{set}/full -> sets/{set}/eval/{bio_per_lv.csv, bio.csv}   (one per set)
-cev_aggregate                 -> report/{metrics_all.csv, headline.csv, robustness.csv, biology.csv}
-cev_report_00..04 (notebook:) -> report/*.complete
-consensus_eval_archs4 (aggregate)  ->  Snakefile: rule consensus_evaluation
 ```
+
+Ensembles and linkages are keyed by `{subset}`, not by set. Sets that share an ensemble differ only in combine or trim, so they reuse the same GPU work.
 
 Rule conventions:
 
@@ -846,13 +680,6 @@ Rule conventions:
 - The external Z files feed only `cev_reproduction`. They become sets of their own (evaluated separately) only if reproduction fails (step 1.4).
 - ORA results per LV don't depend on the set (BH runs within each LV). Nested grid sets share most of their LVs, so ORA runs once on their union.
 
-Split-half and LORO procedure:
-
-- Split-half draws seeded halves of the runs; `min_models = ceil(min_frac × n_runs_in_subset)`.
-- `cev_compare` matches the two halves' sets with the Hungarian algorithm.
-- LORO reports each consensus LV's recovery rate at cos ≥ 0.9 across the leave-one-run-out sets.
-- Ensembles and linkages are keyed by `{subset}`, not by set. Sets that share an ensemble differ only in combine or trim, so they reuse the same GPU work.
-
 ### Pitfalls
 
 - **Memory and compute.**
@@ -862,7 +689,7 @@ Split-half and LORO procedure:
   - AMI with thousands of clusters is slow, so use ARI as the main criterion.
   - Split-half / LORO (2.4): 155 subset linkages + 155 batched subset builds + 73 compares took about 18 min locally (4.8 GB peak). The subset sets take 86 GB (133 GB before the /simplify pass: in halves, f03/f04 and f05/f06 resolve to the same min_models, so the twin set now symlinks the first one's `Z.npy`), because halves keep clusters at 2–3 of 5 runs. Only the compare outputs are needed downstream, so the subset `Z.npy` files can be deleted (Snakemake would rebuild them if asked).
 - **Rescaling.** `mean_l2`, `medoid` and `rank1` change the loading scale. ORA uses ranks only, but projection uses L2 from the reference, so rescale to the median member norm.
-- **Size.** Set sizes differ (618 vs 1,058 vs the ensemble sets), and ORA % and coverage depend on size. Report size-matched results: top-N by n_models, plus random subsets (via `run_ora.R --lv-subset` / lookups into the shared ORA results).
+- **Size.** Set sizes differ (618 vs 1,058 vs the ensemble sets), and ORA % and coverage depend on size. Report size-matched results: top-N by n_models, plus random subsets (lookups into the shared ORA results).
 - **GTEx notebooks.** Decide before Phase 7 whether GTEx gets sibling notebooks under `nbs/03_model_biology/01_gtex/` or executed-notebook names that include `{compendium}`.
 - **GTEx seeds.** Don't append the extra seeds to `consensus.seeds`: ARCHS4 shares that list, and `con_models("archs4")` would point at missing models.
 
@@ -870,21 +697,13 @@ Split-half and LORO procedure:
 
 ## Verification
 
-- `python -m unittest discover -s scripts/consensus_eval/tests` (in `clamp-analyses`). The tests cover:
-  - `coassoc` against PhenoPLIER's slow version.
-  - `eac` recovering a planted partition.
-  - `hier` + `median` reproducing `cluster_metalv.py cluster` exactly (and `cev_hier_set` for the two reproduce sets equal to `reproduce/{set}/metaZ.csv` and `cluster_summary.csv` members).
-  - The weighting in `run_median`.
-  - `rank1` being non-negative.
-  - Purity, redundancy, coverage, reciprocity and `overlap_to_consensus` on hand-computed cases (Iq/silhouette were dropped in 2.2b).
-  - The Jaccard distance against `scipy.spatial.distance.pdist(metric="jaccard")` on boolean toys (2.2c).
-  - Hungarian matching.
-  - `min_frac` → min_models resolution for full, half and LORO subsets.
+- `python -m unittest discover -s scripts/consensus_eval/tests` and `-s scripts/module_eval/tests` (in `clamp-analyses`). In place: `hier` + `median` reproducing `cluster_metalv.py cluster` (and the two reproduce sets' twins); purity, redundancy, coverage, reciprocity and `overlap_to_consensus` on hand-computed cases; the Jaccard distance against `pdist(metric="jaccard")`; Hungarian matching; `min_frac` → min_models for full, half and LORO subsets; the Phase 3 train/test and scoring fixes.
+- Add with Phase 5: `coassoc` against PhenoPLIER's slow version; `eac` recovering a planted partition; the weighting in `run_median`; `rank1` non-negative.
 - `snakemake --profile workflow/profiles/local --dry-run consensus_evaluation` lists only `cev_*` jobs.
 - `cev_zcache_check` and `cev_reproduction` pass.
 - Sanity checks:
   - A stricter `min_cos` raises cohesion and lowers coverage.
   - The gene-permutation null gives close to zero replicated clusters.
-  - Phase 3: the 3.1 and 3.2 gates pass.
-  - The metrics separate Z_4reps from Z_6reps in sensible directions; check this before scoring the ensemble sets.
+  - Phase 3: the 3.1 and 3.2 gates pass (`published-check` reproduces all 12 published numbers). Phase 4 (scratch): the sim visibility check (Implementation, "Step 4.4a") and the 4.4a controls.
+  - The metrics separate Z_4reps from Z_6reps in sensible directions; check this again before scoring the ensemble sets.
 - Notebooks 00–04 render, and their `.executed.ipynb` files get reviewed.
