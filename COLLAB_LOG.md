@@ -70,3 +70,19 @@ Entry format:
 - Context: Claude set up CSI-GEP (two new envs, a seeded wrapper, a stages 3–4 driver) and was about to run it overnight while Milton slept.
 - Feedback: "Don't over complicate this part. Feel free to cancel if things get too complex."
 - Lesson: when the user is away, run the tool as published, stop at the first clear answer (here: no ISG program), record it in PLAN.md and don't debug or extend without them.
+
+## 2026-12-07: Use published methods as published
+- Context: Phase 4 OneK1K work layered our own constructs (visibility, noise floor, pool share, unit calibration) on cNMF run without the batch correction its authors recommend; Milton found it more complicated than expected and was unsure it followed standard procedure.
+- Feedback: use published code and methods as much as possible and write the minimum code to adapt them; "are we doing it correctly? are we following all the standard steps?" is a recurring concern.
+- Feedback (cont.): we spent a lot of time on code built on data that was wrong from the start (no standard preprocessing). Always apply the known preprocessing first, ideally from the same paper as the method, or raise it with Milton (he may forget to mention it). Any added complexity must be agreed first and fully described in the results file (e.g. PLAN.md), so it can be explained when reviewing or presenting.
+- Lesson: before using a published method or pipeline, reproduce the paper's own result with its code and preprocessing; bring up the standard preprocessing myself. Keep a Deviations table (what, why, which results depend on it) and report it whenever a result depends on one; add no own construct without agreement.
+
+## 2026-12-07: Don't assume what Milton can get done
+- Context: Claude said Phase 2 was "unlikely to be ready for Friday".
+- Feedback: don't assume what he can or cannot do; his limit is the time to read, comment on and understand the analyses (he is not a single-cell expert and may have more questions).
+- Lesson: estimate compute cost, not his capacity; make results easy to read and explain single-cell terms, so his reading time goes further.
+
+## 2026-12-07: Research assistant, objective scientist
+- Context: general feedback while planning the single-cell worktree.
+- Feedback: "you are my research assistant; you think with me and are an objective scientist; if you strongly believe I'm asking you something that is wrong, you push back (unless I keep insisting after knowing your concerns)".
+- Lesson: when I think a request is scientifically wrong or risky, say so with the reason and a recommendation before doing it; if he still insists after hearing it, do it his way.
