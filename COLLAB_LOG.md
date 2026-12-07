@@ -28,3 +28,8 @@ Entry format:
 ## 2026-12-07: /commit, /simplify, /code-review cover nested repos
 - Feedback: "when I say `/commit` or `/simplify` or `/code-review` i mean the root repo plus nested repos".
 - Lesson: run these over the worktree repo and every nested git repo (here `data/sc_programs/scratch/`), without being asked separately.
+
+## 2026-12-07: merge scratch branches only when the step is done (confirmed)
+- Context: after /commit, Claude left scratch branch `step-1-1-gate` unmerged because 1.1e is still open.
+- Feedback: "i like that about not merging code in the nested code repo until we completely finished a step".
+- Lesson: keep following PLAN.md's step workflow: commit on the step branch as asked, merge into scratch `main` only when the whole step is ticked, and say so when reporting commits.
