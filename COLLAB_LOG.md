@@ -10,3 +10,21 @@ Entry format:
 - Feedback: what Milton said (quote or paraphrase), or "self"
 - Lesson: the rule Claude will follow
 ```
+
+## 2026-12-07: blocked downloads
+- Context: an agent could not open the eLife figures page (bot challenge); Claude found the file through the eLife API instead.
+- Feedback: "if you really need to get something that is blocked from the internet, you can ask me and I can do it for you"
+- Lesson: when a needed file is blocked and no public API or mirror works within a try or two, ask Milton to download it (give the exact page and file name) instead of working around it at length.
+
+## 2026-12-07: reproducing a paper: cite it, explain single-cell terms
+- Context: reports on the cNMF gate used paper terms (UMI, spectra, DE location, FDR curve) without pointing to where the paper defines them.
+- Feedback: while we reproduce a paper's code, reference its figures and sections, with short quotes, so Milton can follow and give better feedback; he is new to single-cell data (e.g. UMI, spectra, Fig. 2d's x-axis, how Fig. 2e's FDR is computed).
+- Lesson: in reproduction steps, tie each setting and check to the paper (figure panel, section, a short quote). Explain each single-cell or method term in one line the first time it appears in a report, and say where our code or the package departs from the paper's wording.
+
+## 2026-12-07: a pass rule that a 100% target cannot meet (Claude's own lesson)
+- Context: the 1.1 gate rule was "our count inside the 95% binomial interval around the paper's"; at the paper's 20/20 that interval is 20–20, so our 19/20 "failed" although it is indistinguishable from 20/20 (Fisher p = 1.0). Milton accepted the gate.
+- Lesson: before fixing a pass rule, check its edge cases (targets at 0% or 100%, small n). For comparisons with a published count, use a two-sample test (ours vs theirs) or a margin agreed in advance, not an interval around their point estimate.
+
+## 2026-12-07: /commit, /simplify, /code-review cover nested repos
+- Feedback: "when I say `/commit` or `/simplify` or `/code-review` i mean the root repo plus nested repos".
+- Lesson: run these over the worktree repo and every nested git repo (here `data/sc_programs/scratch/`), without being asked separately.
