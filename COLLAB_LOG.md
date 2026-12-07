@@ -60,3 +60,13 @@ Entry format:
 - Context: asked to /simplify PLAN.md, Claude mapped the four code-review angles to a plan file (redundancy, stale content, completeness of what we know and next steps, placement), with the plan's own rules as constraints (Log entries untouched).
 - Feedback: "i like how you adapted the /simplify skill to review documentation/plans/etc in text files like .md".
 - Lesson: when a skill is written for code but the target is a document, keep the skill's structure and translate each angle to what it means for that document, stating the mapping up front.
+
+## 2026-12-06: Label programs from databases, not memory
+- Context: Claude named cNMF programs (ISG, IEG, heat shock, MHC-II, cell cycle) with gene lists typed from memory, and the 4.4b ISG decision rule (>= 8 of 20 ISGs) used one of them.
+- Feedback: identity programs could use cell markers and activity programs GO BP terms; labels "shouldn't come from your memory, but from actual pathway/program databases".
+- Lesson: name gene programs by tests against curated databases (cell-type labels and marker sets for identity, MSigDB Hallmark then GO BP for activity), with a gene-shuffled null; never base a rule on a hand-typed gene list.
+
+## 2026-12-06: Unattended runs stay simple
+- Context: Claude set up CSI-GEP (two new envs, a seeded wrapper, a stages 3–4 driver) and was about to run it overnight while Milton slept.
+- Feedback: "Don't over complicate this part. Feel free to cancel if things get too complex."
+- Lesson: when the user is away, run the tool as published, stop at the first clear answer (here: no ISG program), record it in PLAN.md and don't debug or extend without them.
