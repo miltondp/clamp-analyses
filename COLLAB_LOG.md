@@ -33,3 +33,13 @@ Entry format:
 - Context: after /commit, Claude left scratch branch `step-1-1-gate` unmerged because 1.1e is still open.
 - Feedback: "i like that about not merging code in the nested code repo until we completely finished a step".
 - Lesson: keep following PLAN.md's step workflow: commit on the step branch as asked, merge into scratch `main` only when the whole step is ticked, and say so when reporting commits.
+
+## 2026-12-07: commit before /simplify fixes
+- Context: Claude launched the /simplify reviewers on uncommitted step code, ready to apply fixes on top.
+- Feedback: "i like to commit before the improvements".
+- Lesson: when Milton runs /simplify (or /code-review with fixes) on uncommitted work, commit it first (organized, as /commit) or ask, so the improvements land as their own commits in both repos.
+
+## 2026-12-07: /simplify covers the docs too
+- Context: Claude scoped /simplify to the scratch code diff, skipping PLAN.md because it was "docs only".
+- Feedback: "/simplify should also include improvements on the documentation, like PLAN.md".
+- Lesson: /simplify also reviews the changed docs (PLAN.md, COLLAB_LOG.md, scratch README.md) for stale text, repetition and entries that a later result has superseded, and fixes them with the code.
