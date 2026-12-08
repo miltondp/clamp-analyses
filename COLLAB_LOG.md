@@ -48,3 +48,9 @@ Entry format:
 - Context: `sim.py` computed the pseudobulk itself (same formula as Marc's `build_pseudobulk.py`), and Claude described it as "the manuscript's pseudobulk".
 - Feedback: this branch will be merged into `main` and Marc will review it; he will ask "why aren't we using his code?". Own code is fine when needed, "but if the code already exists in this repo, we should use it". Also: "by using existing code in this repo, we indirectly review Marc's code, which is good".
 - Lesson: before writing a step, search the repo for code that already does it and call it (or prove ours matches it); write our own only when nothing fits, say why, and never describe our reimplementation as the repo's code. Running the repo's code on simulated data with known truth is also a review of that code: report discrepancies or bugs found that way.
+
+## 2026-12-08: chain the whole unattended run (Claude's own lesson)
+- Context: the overnight fits finished at 23:19, but scoring and the summary waited for Claude to be re-invoked by a background waiter (`while pgrep -f "code/run13.sh"`), which matched its own command line and never exited; in the morning Milton found no results.
+- Feedback: "are you sure this is running? I don't see python or R processes running".
+- Lesson: for an unattended run, put every stage (fits, scoring, summary) in one background job so results exist when Milton wakes up; never leave a stage depending on Claude being re-invoked. Wait on a PID (`wait`, `tail --pid`), never on `pgrep -f` of a string the waiter itself contains. Say in the hand-off what will have run and by when.
+
