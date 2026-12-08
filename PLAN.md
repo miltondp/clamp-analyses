@@ -37,6 +37,7 @@ The rules in CLAUDE.md ("How we work") apply. These add to them; they merge the 
 8. **Stay on the thread.** When a step answers its question, stop and propose moving on. Before a side question, say it is one and what it adds to the main question.
 9. **Unattended runs stay simple:** run the tool as published, stop at the first clear answer, record it here; don't debug or extend without Milton.
 10. **Don't assume Milton's capacity** (deadlines, reading time). Estimate compute cost instead (anything over about 10 min, much RAM or disk).
+11. **Use the repo's code when it exists** (Milton, 2026-12-07). This branch is meant to merge into `main`, where Marc reviews it (Phase 3). Running Marc's code on data with known truth also reviews it indirectly; report anything it gets wrong. Before writing a step, look for repo code that already does it (`scripts/pseudobulk/`, method scripts, scoring) and call it, or check that ours matches it. Write our own only when nothing fits, and say why in the scratch README.
 
 ### Step workflow (code)
 
@@ -47,7 +48,8 @@ The rules in CLAUDE.md ("How we work") apply. These add to them; they merge the 
 
 ## Status
 
-**Next:** Milton reviews the 1.2 result (/simplify, commit on scratch branch `step-1-2-donors`, then merge into scratch `main`); then plan 1.3. Open for 1.3:
+**Next:** Milton reviews the 1.2 result (/simplify on the committed scratch branch `step-1-2-donors`, then merge into scratch `main`); then plan 1.3. Open for 1.3:
+- Pseudobulk through Marc's `scripts/pseudobulk/build_pseudobulk.py` (rule 11): it reproduces `sim.py`'s `bulk_cpm.csv` exactly (Log). Agreed (Milton, 2026-12-07): `sim.py` always saves the cells, and every pseudobulk from 1.3 on comes from `build_pseudobulk.py`; `sim.py`'s own pseudobulk goes. Its output sorts the genes by name.
 - Truth vector for bulk LVs: 4.2 scored LV loadings against the true log DE ratio (`score.py`); the gate used (iii) for cNMF (Key facts). Pick one, or both.
 - Test data: 1.2 built rep 1 only (`none`, `1x`, `2x`); 4.2 chose K and cutoff on rep 1 and tested on rep 2.
 - Donor-variation levels: 1x and 2x exist; 4.2's 4.5x also put A1 in more cell types, which the gate settings fix at types 1–4.
@@ -79,6 +81,14 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - Negative: pseudobulk from cells shuffled among donors within each cell type (keeps composition, removes donor-level activity): activity programs should disappear from the LVs. Gene-shuffled LVs as the null for r.
   - Unmatched LVs are not automatically false positives on real data: the silver standard is incomplete, and bulk also sees donor-level signals with no cell program (sex genes, genotype-driven genes, batch). Report them with database labels and donor covariates (sex, batch, disease).
 - [ ] 2.4 Other manuscript single-cell datasets (`pseudobulk.yaml`): Mathys2023 / Xiong2023 (brain), Heart_Datar2026, Lung_Sikkema2023, OneK1K (redone with the standard preprocessing).
+
+### Phase 3: Merge into `main` (Marc reviews)
+
+Idea: what goes into the manuscript leaves the scratch repo and enters the pipeline, built from the repo's own code wherever it exists (rule 11), so Marc can review it as part of `clamp-analyses`.
+
+- [ ] 3.1 Inventory: for each scratch script behind a manuscript result, the repo code that does the same job (used, or checked to match), or why none fits.
+- [ ] 3.2 Port into the pipeline as CLAUDE.md "New analysis" says (scripts in `scripts/<area>/`, rule, config, tests, notebook). The Deviations table becomes the Methods text.
+- [ ] 3.3 Pull request to `main` (origin), for Marc's review.
 
 ### Later / future ideas
 - CLAMP at the single-cell level (low priority; Milton, 2026-12-07).
@@ -131,3 +141,4 @@ These used our donor layer (sim) and, on OneK1K, **no batch correction** (cNMF's
 - 2026-12-07: **1.1 ticked** (Milton): scsim reproduces the paper's Fig. 2d, and scsim2 reproduces scsim once its activity program has ≈ 1,000 genes. From 1.2 on scsim2 runs with `activity_deprob` 0.04 (D6); the gene count is a difficulty axis for 1.4. /simplify of code and docs; scratch step branches merged into `main` (`130e6a7`).
 - 2026-12-07: **1.2 done** (scratch branch `step-1-2-donors`, uncommitted; `code/sim.py` flags, `code/donor_qc.py`; outputs `donors/`, `regress42/`). Planned with Milton: gate settings + donor layer, no doublets (D7), 200 x 200, seeds unchanged. Regression: `sim.py` defaults rebuild 4.2's `high_r1` byte for byte; CLAMPbase K 10 refits match (Z diff 1e-14; A1 r 0.20 / 0.23 as before). New sims `none` / `1x` (prevalence SD 0.15) / `2x` (SD 0.30), rep 1, 2 min each. QC (`donors/qc.csv`): proportion SD 0.083 (expected 0.083; `none` 0.019 vs 0.019); prevalence SD 0.152 / 0.307; 972 activity genes (283 also identity-DE); median UMI 2,088 (gate 2,064); visibility after proportions 0.008 / 0.021 / 0.044 (4.2: 1x 0.019, 2x 0.040); `preprocess.R` keeps ≈ 20,050 genes, 800 of the activity genes; its rank estimate k is 4 for `none` and 49 for the others.
   - Kill test passed: cNMF at the gate settings on the `2x` cells (32,911 of 40,000 kept by the paper filter) recovers all 14 programs: activity r 0.98, identity median 0.98, null r ≤ 0.08, sensitivity 83% at 5% FDR. Gate at DE 1.0: median activity r 0.93, sensitivity 62%. Reading: the donor layer leaves the cell model intact. The higher scores likely come from 2.7x as many cells and no doublets (not tested).
+- 2026-12-07: Committed 1.2 (scratch `1d38e42`, `af62b40` on `step-1-2-donors`, not merged). Check (rule 11): Marc's `build_pseudobulk.py` on the `2x` cells (`donors/2x_r1/marc_pb/`: a minimal config + cohort manifest, run unmodified) gives the same pseudobulk as `sim.py`, 0 difference over 25,000 genes x 200 donors; cell-type fractions identical; only the gene order differs (sorted by name). Note: some manuscript datasets (e.g. Brain_Mathys2023) use the lab's prepared export (`prepared_source`) rather than rebuilding. Added Phase 3 (merge into `main`, Marc reviews) and rule 11 (Milton).
