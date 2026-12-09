@@ -59,3 +59,9 @@ Entry format:
 - Context: the 1.3b figures and table were built around cNMF's "recovered" cutoff (r 0.8) and the manuscript's K rule, and the cNMF and oracle references sat beside the methods.
 - Feedback: r 0.8 is an arbitrary threshold; here we rank methods and compare them with the null. The manuscript K is a more or less arbitrary way to pick K; the K range is enough. Asked for Spearman as well as Pearson, since what matters is the ranking of genes.
 - Lesson: before reusing a published cutoff or a pipeline default in a new analysis, check that it fits this question (here: ranking methods against each other and against the null). Prefer threshold-free summaries (whole distributions, the null as the reference) and say which choices are conventions rather than results.
+
+## 2026-12-09: don't build on results we can't trust
+- Context: Claude's 2.0 plan took the interferon rule, the "technical programs dominate" caveat and the "found only at K 60" argument from the earlier OneK1K work, which skipped batch correction and the cNMF tutorial's preprocessing.
+- Feedback: agreed on checking technical patterns, "but don't rely on previous results that we cannot trust"; be more exploratory with real data and see what counts as signal vs noise.
+- Lesson: before reusing a threshold, rule or finding from earlier work, check how that work was done; if it departed from the published method (e.g. no batch correction), don't let it shape the new step's rules. On real data, define criteria from the data at hand and agree cutoffs after seeing its distributions.
+
