@@ -65,3 +65,22 @@ Entry format:
 - Feedback: agreed on checking technical patterns, "but don't rely on previous results that we cannot trust"; be more exploratory with real data and see what counts as signal vs noise.
 - Lesson: before reusing a threshold, rule or finding from earlier work, check how that work was done; if it departed from the published method (e.g. no batch correction), don't let it shape the new step's rules. On real data, define criteria from the data at hand and agree cutoffs after seeing its distributions.
 
+## 2026-12-09: read the dataset's paper before preprocessing real data
+- Context: on Perez2022 Claude picked the batch variable and judged the cell-count gap from the CELLxGENE metadata alone.
+- Feedback: Milton suggested reading the Perez paper to see how the authors preprocessed the data (and downloaded it to `bib/Perez2022/`).
+- Lesson: before QC, batch or cell choices on a real dataset, read its paper's preprocessing (QC filters, demultiplexing, batch structure, annotation) and tie each choice to it; ask Milton for the PDF if it isn't local.
+
+## 2026-12-09: scale cost estimates from a comparable run (Claude's own lesson)
+- Context: Claude estimated the Perez cNMF at 30–45 min by scaling the OneK1K run (20 replicates) without accounting for the 200 replicates and the larger K; measured, it is about 4 h. Milton chose to let it run.
+- Feedback: self
+- Lesson: scale an estimate from a run with the same settings (replicates, K, cells), or time a few replicates at the largest K before stating the cost; when the measured rate departs from the estimate, report it at once with options.
+
+## 2026-12-09: ask where Milton is working before long jobs
+- Context: Claude started the Perez cNMF (16 workers) and the pipeline fits on Milton's workstation without asking; he was using it and it felt slow.
+- Feedback: before a long job, ask whether he is working on this computer or remotely; if on this computer, use fewer jobs/workers (no change to the running jobs).
+- Lesson: before any job over about 10 min, ask "are you on this computer or remote?" with the cost estimate; if he is on it, cap workers (e.g. about half the cores) and say so.
+
+## 2026-12-09: every commit goes through /commit
+- Context: Milton asked to commit the 2.0 work.
+- Feedback: every commit goes through the /commit skill (one-line messages, no trailers), including small plan or log commits.
+- Lesson: never run `git commit` by hand; when Milton asks for a commit (of any size), invoke /commit, which covers the root repo and the nested scratch repo.
