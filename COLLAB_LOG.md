@@ -54,3 +54,8 @@ Entry format:
 - Feedback: "are you sure this is running? I don't see python or R processes running".
 - Lesson: for an unattended run, put every stage (fits, scoring, summary) in one background job so results exist when Milton wakes up; never leave a stage depending on Claude being re-invoked. Wait on a PID (`wait`, `tail --pid`), never on `pgrep -f` of a string the waiter itself contains. Say in the hand-off what will have run and by when.
 
+
+## 2026-12-08: thresholds and conventions that don't fit the question
+- Context: the 1.3b figures and table were built around cNMF's "recovered" cutoff (r 0.8) and the manuscript's K rule, and the cNMF and oracle references sat beside the methods.
+- Feedback: r 0.8 is an arbitrary threshold; here we rank methods and compare them with the null. The manuscript K is a more or less arbitrary way to pick K; the K range is enough. Asked for Spearman as well as Pearson, since what matters is the ranking of genes.
+- Lesson: before reusing a published cutoff or a pipeline default in a new analysis, check that it fits this question (here: ranking methods against each other and against the null). Prefer threshold-free summaries (whole distributions, the null as the reference) and say which choices are conventions rather than results.
