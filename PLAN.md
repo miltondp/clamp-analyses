@@ -166,3 +166,9 @@ These used our donor layer (sim) and, on OneK1K, **no batch correction** (cNMF's
   - `2x` holds: CLAMPbase, Flashier and ICA_paper each recover the activity program in 10/10 sims (median signed r 0.92 / 0.93 / 0.83; `oracle_z` 0.84).
   - `flat` holds: the methods' median r is 0.10–0.23 against a null max of 0.15.
   - `1x` breaks: Flashier recovers the program in 3/10 sims (r 0.85–0.86, sims 7, 9 and 10; 0.74 in sim 6). It is all or nothing by sim, not by donor visibility, and once found the r stays the same at every larger K. Every other method stays ≤ 0.63 (medians 0.21–0.36). `oracle_z` at `1x` is 0.71, in the undecided band.
+- 2026-12-08: 1.3b summary reworked (Milton): no r 0.8 cutoff, no precision, no manuscript K (K 10–30 only); references only in the table; new figure: the ratio to cNMF on the cells. Spearman was tried and dropped: it tracked loading sparsity (scratch README). AUROC (program genes vs the rest) was added beside Pearson. Activity program, `2x`, top 2,000 genes, median over sims x K:
+  - Pearson: CLAMPbase and Flashier 0.92, ICA_paper 0.82, NMF 0.73, ICA 0.58, PCA 0.47, GSSig 0.21.
+  - AUROC: Flashier and ICA_paper 0.90, NMF 0.87, CLAMPbase and ICA 0.85, PCA 0.84, GSSig 0.74.
+  - The AUROC at `flat` is 0.66–0.75, above the null max of about 0.6, so the composition-only level is AUROC's practical baseline.
+  - CLAMPbase ranks lower under AUROC: its best LV's top 50 genes are all program genes, but it zeroes 19% of the program genes (54% on all genes), which then tie with the rest.
+  - AUROC removed from the summaries for now (Milton): use it only once CLAMP is trained to be less sparse; `score.py --auroc` and the `auroc/` scores stay.
