@@ -101,3 +101,6 @@ logs_claude/
 
 # Third-party code and papers, fetched locally; code commit pinned in workflow/config/module_eval.yaml.
 /lib/
+
+# Papers and their supplements (PDFs, tables), kept locally only.
+/bib/
