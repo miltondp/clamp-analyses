@@ -99,3 +99,8 @@ Entry format:
 - Context: F4's reading said `cogaps.R` factorizes linear CPM (it reads `cpm_filt.csv`), and F5 and F6 were built on that; the script applies `log1p` on the next lines. Two experiments and a slide rested on an unchecked premise.
 - Feedback: self
 - Lesson: before a hypothesis rests on what a script does to its input, read the lines that transform it and quote them in the plan; an input file name is not the model's input.
+
+## 2026-12-11: one value per table cell, and labels that match the code
+- Context: the Perez2022 slide showed "0.71 / 0.75" (two pseudobulk builds) next to a 3-seed column, and its note said donor r used "the best LV" when the code picked the best donor LV independently of the gene match.
+- Feedback: "it's confusing to have these '... / ...' and then the three seeds, unless you convince me is good to have it"; Milton read donor r as the gene-matched LV's B row.
+- Lesson: one value or one range per table cell, with its meaning in the caption; a second variant goes to the notes. Before describing a metric on a slide, check the code's definition (which LV, which matrix) and state it in Z / B terms.
