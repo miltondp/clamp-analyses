@@ -168,7 +168,7 @@ All kept genes:
 
 ## Status
 
-**Next:** Milton reviews the slides (`data/sc_programs/scratch/slides/2026-12-11/out/`) and the F1–F3 results before the meeting.
+**Next:** 2.1 (cNMF tutorials gate), in a new session. CoGAPS's sim/real flip is parked (F4–F7; questions for Marc in talking point 2). Milton reviews the slides (`data/sc_programs/scratch/slides/2026-12-11/out/`) himself on 2026-12-12.
 
 **Deadline:** collaborator meeting Friday 2026-12-11 (Phase 1 and the 2.0 pilot).
 
