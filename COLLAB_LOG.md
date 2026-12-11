@@ -89,3 +89,13 @@ Entry format:
 - Context: F1's rule ("CLAMPbase and CLAMPfull within 0.10 of the best") already failed on the seed-123 numbers it was written next to (CLAMPbase 0.59 vs CoGAPS 0.71), and F2's "virus" missed GO terms that say "Viral". Both were reported as failed, with a post hoc line for F2.
 - Feedback: self
 - Lesson: before fixing a decision rule, apply it to the results already available and to the real vocabulary (term names, column values) it will match; a rule that the known data already fails, or a string that can't match the actual terms, gets fixed before the run, not after.
+
+## 2026-12-11: a negative control must catch a transform that breaks things (Claude's own lesson)
+- Context: F5 divided CoGAPS loadings per gene by CPM SD; the negative control (CLAMPbase divided the same way) was written as "must not rise", so it caught a transform that inflates r but not one that destroys it. CLAMPbase collapsed too, and the planned verdicts became uninterpretable.
+- Feedback: self
+- Lesson: before running a transformation test, require the control to stay unchanged within a margin (both directions), and run it first on one real fit, not only on a toy where the transform is exact by construction.
+
+## 2026-12-11: read the script before building on a claim about it (Claude's own lesson)
+- Context: F4's reading said `cogaps.R` factorizes linear CPM (it reads `cpm_filt.csv`), and F5 and F6 were built on that; the script applies `log1p` on the next lines. Two experiments and a slide rested on an unchecked premise.
+- Feedback: self
+- Lesson: before a hypothesis rests on what a script does to its input, read the lines that transform it and quote them in the plan; an input file name is not the model's input.
