@@ -89,6 +89,21 @@ Scratch branch `step-friday-checks` (from scratch `main`); outputs `perez/seeds/
   - *Experiment:* per seed, Flashier's count of non-zero LVs (of 52; on the sims it kept 16–42 of 49). Whether its best ISG LV is an identity LV (`identity_check.csv`). Its loading zero share vs CLAMPbase's.
   - *Cost:* minutes.
   - *Later use:* talking point 3.
+- [ ] **S. Slide skeleton** (Milton, 2026-12-10; built while F1 runs, filled with F1–F3 in the morning). At most 10 slides: brief, simple messages, questions for the team, and the discussion items above.
+  - *Where and how:* the scratch repo, `slides/2026-12-11/` (`slides.qmd`, `custom.scss`, `Makefile`, `images/`). Copy the style of `/home/miltondp/projects/pivlab/cu-early-career-review-and-promotion/misc/mentoring_committee/2026-12-end_year/`: its `custom.scss` unchanged, and its YAML header (revealjs + beamer). The `Makefile` includes that repo's `env/quarto-deck.mk` by absolute path (local only). Questions go in the `.ask` hover badges, details in `::: {.notes}`, and each fact appears on one slide only. Scratch `.gitignore`: track `slides/` except `out/` and render files. *Check:* `make` builds `out/slides.{html,pdf}`, and `make check` reports that every slide fits.
+  - *Manuscript framing:* Milton sent Maria a reduced manuscript with only the stable results (`~/Dropbox/tmp/manuscript_1204.pdf`, 2026-12-04). Its message: CLAMP is a scalable prior-informed factorization. (1) On pseudobulk it tracks cell-type composition best (Fig. 2a: CLAMPfull r 0.765, CLAMPbase 0.755, PLIER 0.722, CoGAPS 0.718, Flashier 0.634), and its modules carry the cell types' marker programs. (2) In GTEx its modules resolve subtissues and their cell types. (3) On ARCHS4, more training data gives more pathways (1,260 → 1,777 of 1,985), and K alone does not explain the gain. The Discussion names the limit this branch tests: "rare cell types or transient cell states ... may not be resolved".
+  - *How the new results fit (Milton):* the manuscript scores pseudobulk at the B level (module activity vs known proportions per sample). Here we plant programs in single cells and score Z (gene loadings) against them, for identity programs (one cell type, which is composition) and activity programs (shared across cell types, e.g. the interferon response). This holds on real data too (Perez2022). We need donor variability to find activity programs (`2x` yes, `1x` no), which echoes the scaling result (more, and more varied, data gives more programs).
+  - *Outline:*
+    1. Title.
+    2. The CLAMP paper today: the three results above and the main message.
+    3. Question and concepts: identity vs activity programs; B level (the paper) vs Z level in cells (here).
+    4. Design: sims (scsim2 + donor layer; levels `flat` / `1x` / `2x`; cNMF on the cells as the single-cell reference; the gate reproduces Kotliar Fig. 2d) and Perez2022 (cNMF on the cells → activity candidates → the manuscript's fits; shuffled-cells control).
+    5. Sims: one figure (`m13/figs/activity_r_pearson_top2000.png`) and one message: CLAMPbase ≈ Flashier ≈ cNMF on the cells at `2x`, everyone fails at `1x`.
+    6. Perez2022: the interferon program (table from the evidence above; shuffled control; donor level).
+    7. Robustness: F1–F3 (placeholders until the morning).
+    8. Main message and fit with the paper (the framing above).
+    9. Discussion items: talking points 1–7 condensed (MOFA-FLEX settings, CoGAPS in the sims, Flashier's LV count, Perez2022 fits vs Marc's, manuscript fixes), plus where these results go in the paper (new figure, supplement or Discussion?).
+    10. Next steps: talking point 8, the D2 prior test, CLAMPfull on real data.
 - **Run (unattended; rule 9, COLLAB_LOG 2026-12-08):** one background job chains F1 fits → scoring → F2 / F3 tables → `perez/seeds/summary.txt` (F1 table with seed ranges and the rule's verdict, F2 terms and verdict, F3 counts). Wait on PIDs, never `pgrep -f`. Stop at the first clear answer; no debugging. Morning: record verdicts in the Log, update the draft message and the talking points, then draft the slides.
 
 ## Friday 2026-12-11: talking points
@@ -143,7 +158,7 @@ All kept genes:
 
 ## Status
 
-**Next:** F1–F3 overnight (section "Friday 2026-12-11: debrief and overnight checks"), then the Friday slides; after Friday, the order of 2.1 / 2.4 / 1.4 is discussed at the meeting (talking point 8).
+**Next:** F1–F3 overnight, with the slide skeleton (S) built while F1 runs (section "Friday 2026-12-11: debrief and overnight checks"); in the morning, fill the slides with F1–F3; after Friday, the order of 2.1 / 2.4 / 1.4 is discussed at the meeting (talking point 8).
 
 **For Friday:** the debrief section and the talking points above (the slides are drafted from both).
 
