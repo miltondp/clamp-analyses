@@ -46,6 +46,51 @@ The rules in CLAUDE.md ("How we work") apply. These add to them; they merge the 
 - Ending a step: Milton asks for /simplify and/or a code review over both repos (this worktree's diff and the scratch step branch); then commit on the step branch. When the step is ticked, merge into scratch `main` and record the scratch commit hash in the Log entry.
 - Commit (either repo) only when Milton asks. Code moves into the Snakemake pipeline only when a result goes into the manuscript (CLAUDE.md, "New analysis").
 
+## Friday 2026-12-11: debrief and overnight checks (outside the phases)
+
+Goal (Milton, 2026-12-10): bring robust results to the meeting so the team can decide the next steps. Checks F1–F3 run overnight 2026-12-10 in a new session; results reused in later phases where noted.
+
+**Draft main message (pending F1–F3):** bulk LVs learned on pseudobulk recover donor-varying activity programs, not only cell types. CLAMP is the only method in the top group on both the sims and Perez2022, at a fraction of the cost.
+
+Evidence so far: signed Pearson r of the best LV with each program over genes. Sims: median over 10 sims x K 10–30, top 2,000 genes (Phase 1 read). Perez2022: K 52, seed 123, all scored genes (D13); ISG = cNMF K 30 #15 (interferon-stimulated genes, higher in SLE). Fit time: Marc's recorded Perez2022 runs (`references/runtime/pseudobulk/runtime_long.csv`, 4 threads, 3 seeds).
+
+| | Sims identity | Sims activity `2x` | Perez ISG gene r, export / cells build | Perez ISG donor partial r, export / cells | Perez fit time |
+|---|---|---|---|---|---|
+| CLAMPbase | 0.93–0.94 | 0.92 | 0.59 / 0.62 | 0.84 / 0.96 | 6 s |
+| CLAMPfull | not run (D2) | not run (D2) | 0.63 / 0.65 | 0.93 / 0.96 | 4–8 min |
+| Flashier | 0.95 | 0.92 | 0.31 / 0.33 | 0.59 / 0.48 | 3 min |
+| CoGAPS | not in 1.3b (1.3, K 49: almost no identity program) | not in 1.3b (1.3, K 49: ≤ 0.75) | 0.71 / 0.75 | 0.90 / 0.89 | 21–24 min |
+| Next best | WGCNA 0.84 | ICA_paper 0.82 | PLIER 0.41 / 0.57 | PLIER 0.62 / 0.85 | PLIER 6–11 min |
+
+Shuffled-cells control (2.0a): ISG gene r ≤ 0.19 for every method, donor r below its null95. "Export" = the manuscript's pseudobulk (Zenodo export); "cells build" = our pseudobulk from the CELLxGENE cells, matched to the control (D12).
+
+Weak points: F1–F3 address the first three; the rest are discussion items.
+- Perez2022 rests on one dataset, one positive program, one seed and one K; the 0.59 / 0.63 / 0.71 ranking has no spread → F1.
+- CLAMPfull's distinguishing feature, LVs named by its gene-set prior, is untested → F2. Seen while planning: CLAMPfull's export `summary.csv` has only 12 LV–pathway pairs at FDR < 0.05 over 52 LVs.
+- Flashier ties CLAMPbase on the sims but drops on Perez2022, unexplained → F3.
+- Not addressed by tomorrow: CoGAPS was never on the 1.3b sims (talking point 2); every method fails at `1x`; the fits are ours, not Marc's (talking point 7).
+
+Scratch branch `step-friday-checks` (from scratch `main`); outputs `perez/seeds/`.
+
+- [ ] **F1. Seed robustness on Perez2022 (main check).**
+  - *Idea:* the Perez2022 ranking on the ISG program (CoGAPS ≥ CLAMPfull ≈ CLAMPbase, well above the rest) is not a seed-123 accident.
+  - *Experiment:* refit all 10 methods on the export build at seeds 456 and 789 (Marc's timing seeds). Same preprocessing and K 52: `perez/seeds/seed_<s>/{pseudobulk,preprocessing}` link to the export's (`output/01_model_building/00_pseudobulk/PBMC_Perez2022/`). Run through `run_perez_shuffled.sh`, which skips the build and preprocessing when they exist, with one change: an optional third argument for the fit seed (default 123), used only in `fits.txt`. Score each seed with `score_perez.sh` (unchanged) into `perez/seeds/seed_<s>/score`. Seed 123 is the existing `perez/score/`.
+  - *Check:* 10 `Z.csv` per seed; LV counts as seed 123 (52; CoGAPS and GSS may differ); `run_perez_shuffled.sh` at the default seed still writes the same `fits.txt` as before.
+  - *Decision rule (fixed 2026-12-10):* ISG (K 30 #15) gene r on all scored genes. "CLAMP in the top group" holds if, at each of the 3 seeds, CLAMPbase and CLAMPfull are each within 0.10 of the best method and above every method except CoGAPS. Otherwise the slide says "CLAMP is competitive" and names where it falls behind. Reported without a rule: min–max over seeds per method, for ISG and #19, gene r (all and top 2,000 genes) and donor partial r.
+  - *Cost:* per seed ≈ MOFA-FLEX 25 + CoGAPS 22 + PLIER 8 + CLAMP 6 + Flashier 3 + others 2 min of fits, 2 at a time (as `run_perez_shuffled.sh`) → about 35–40 min per seed; 2 seeds plus scoring ≈ 1.5 h. Disk about 0.8 GB. Milton is asleep, so the workstation is free.
+  - *Later use:* seed spread for 2.3; the Fig. 2a seed-variability worktree (`clamp-analyses-fig2-seeds`).
+- [ ] **F2. Does CLAMPfull name the ISG LV?**
+  - *Idea:* CLAMPfull's prior puts the ISG program on an LV with an interferon pathway label, which CoGAPS does not give.
+  - *Experiment:* at each seed, take CLAMPfull's best LV for ISG (`gene_scores.csv` `best_lv`; first check its index against the `Z.csv` column names and `summary.csv`'s `LV` names). List that LV's `summary.csv` pathways at FDR < 0.05 (AUC, FDR). Same for PLIER, the other prior-informed method.
+  - *Pass (fixed 2026-12-10):* at every seed, the top term by FDR of CLAMPfull's ISG LV is a GO BP term with "interferon" or "virus" in its name, at FDR < 0.05. Term names come from the GMT; no hand-typed genes.
+  - *Cost:* minutes, after F1's fits.
+  - *Later use:* 2.3 (CLAMPfull vs CLAMPbase on real data).
+- [ ] **F3. Why does Flashier drop on Perez2022?** (a reading; no decision rule)
+  - *Experiment:* per seed, Flashier's count of non-zero LVs (of 52; on the sims it kept 16–42 of 49). Whether its best ISG LV is an identity LV (`identity_check.csv`). Its loading zero share vs CLAMPbase's.
+  - *Cost:* minutes.
+  - *Later use:* talking point 3.
+- **Run (unattended; rule 9, COLLAB_LOG 2026-12-08):** one background job chains F1 fits → scoring → F2 / F3 tables → `perez/seeds/summary.txt` (F1 table with seed ranges and the rule's verdict, F2 terms and verdict, F3 counts). Wait on PIDs, never `pgrep -f`. Stop at the first clear answer; no debugging. Morning: record verdicts in the Log, update the draft message and the talking points, then draft the slides.
+
 ## Friday 2026-12-11: talking points
 
 The collaborator meeting. Claude drafts the slides from this list; add to it as items come up.
@@ -67,6 +112,7 @@ The collaborator meeting. Claude drafts the slides from this list; add to it as 
    - CoGAPS 3.26.0: the source tarball's `configure` never enables OpenMP (`AX_OPENMP: command not found`); no effect on `cogaps.R`, whose distributed mode ignores threads (item 2, 1.3d).
 6. **CLAMP vs Flashier on the sims** (Claude, 2026-12-09): CLAMPbase and Flashier tie on both program types; see the section "Phase 1 read for CLAMP".
 7. **Perez2022 fits are ours, not Marc's** (Milton, 2026-12-09): remind Marc that 2.0 uses fits we rebuilt locally with his unchanged Snakemake rules (pinned author export, seed 123; `norm.csv` 13,221 x 209, K 52, as his recorded runs), because his outputs were on neither pico nor readable on sakaiza. Ask whether he can share his `output/01_model_building/00_pseudobulk/PBMC_Perez2022` for a quick Z comparison (reproducibility check).
+8. **Next steps proposal** (Claude, 2026-12-10): after Friday, run 2.1 (cNMF tutorial gate) and a second real dataset (2.4) before 1.4. The sims already place CLAMP; the real-data result rests on one program in one dataset.
 
 ## Phase 1 read for CLAMP (2026-12-09)
 
@@ -97,9 +143,9 @@ All kept genes:
 
 ## Status
 
-**Next:** slides for the Friday 2026-12-11 meeting (Milton gives details in the next session); then 1.4 (rules over K 10–30 on Pearson r, no r 0.8 cutoff; Log 2026-12-08).
+**Next:** F1–F3 overnight (section "Friday 2026-12-11: debrief and overnight checks"), then the Friday slides; after Friday, the order of 2.1 / 2.4 / 1.4 is discussed at the meeting (talking point 8).
 
-**For Friday:** see the section "Friday 2026-12-11: talking points" above (the slides are drafted from it).
+**For Friday:** the debrief section and the talking points above (the slides are drafted from both).
 
 **Deadline:** collaborator meeting Friday 2026-12-11: present Phase 1 results (Phase 2 if ready).
 
@@ -303,3 +349,4 @@ These used our donor layer (sim) and, on OneK1K, **no batch correction** (cNMF's
 - 2026-12-10: 2.0 ticked: a pass (Milton). Bulk LVs recover the SLE ISG program as real donor signal (CoGAPS, CLAMPfull, CLAMPbase best; shuffled control ≤ 0.17); one positive program, one seed, fits ours not Marc's. Step 8 label cutoffs stay provisional. Next: Friday slides, then 1.4.
 - 2026-12-10: /simplify on the 2.0 scratch code: shared `visibility.donor_pool` and the pipeline's `transform_ids` replace 3 copies each; raw-only read in `onek1k_subsample.py`; reruns of programs, labels, pool_diag, truth, unmatched, qc give identical outputs. Found: 7b(i) shuffles donor labels over all 261 CELLxGENE donors' cells before the pipeline keeps the 209 cohort donors, so shuffled samples hold some non-cohort cells and 7b(i) vs (ii) differ by more than the shuffle. The null is still a null and the ISG margin (≥ 0.44) is far larger, so the conclusion stands; fix (shuffle within cohort cells only) and rerun (~25 min) before 2.3 makes this control standard.
 - 2026-12-10: 2.0a done; 2.0 stands. Fixed control (cohort cells only, `perez/shuffled_v2`; 12,425 kept genes vs 12,413; 10 fits ok, 39 min) vs old: gene r within ±0.05 for every method and candidate except GSS (13 LVs, up to 0.21) and CLAMPfull K20_4 / K30_8 (−0.13 / +0.10). ISG all genes, cells / fixed control: CoGAPS 0.75 / 0.11, CLAMPfull 0.65 / 0.14, CLAMPbase 0.62 / 0.13; donor r ≤ 0.24 (null95 0.22–0.29). #19 donor r real 0.79–0.87 vs fixed control ≤ 0.34 (below its null95). Post-/simplify code: full subsample identical to `cells.h5ad`; rescoring the real cell build identical file by file.
+- 2026-12-10: Friday debrief (Milton): CLAMP is the only method in the top group on both pilots (sims: ties Flashier; Perez2022 ISG: CoGAPS 0.71 > CLAMPfull 0.63 ≈ CLAMPbase 0.59, Flashier 0.31), with the fastest fit among them (6 s vs CoGAPS 22 min). The real-data result is thin (one program, seed, K), so F1–F3 (seed robustness, CLAMPfull's ISG label, Flashier's drop) were planned with fixed rules, to run overnight in a new session.
