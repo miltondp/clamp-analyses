@@ -84,3 +84,8 @@ Entry format:
 - Context: Milton asked to commit the 2.0 work.
 - Feedback: every commit goes through the /commit skill (one-line messages, no trailers), including small plan or log commits.
 - Lesson: never run `git commit` by hand; when Milton asks for a commit (of any size), invoke /commit, which covers the root repo and the nested scratch repo.
+
+## 2026-12-10: check a fixed rule against the data in hand (Claude's own lesson)
+- Context: F1's rule ("CLAMPbase and CLAMPfull within 0.10 of the best") already failed on the seed-123 numbers it was written next to (CLAMPbase 0.59 vs CoGAPS 0.71), and F2's "virus" missed GO terms that say "Viral". Both were reported as failed, with a post hoc line for F2.
+- Feedback: self
+- Lesson: before fixing a decision rule, apply it to the results already available and to the real vocabulary (term names, column values) it will match; a rule that the known data already fails, or a string that can't match the actual terms, gets fixed before the run, not after.
