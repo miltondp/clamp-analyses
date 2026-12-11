@@ -52,45 +52,41 @@ Goal (Milton, 2026-12-10): bring robust results to the meeting so the team can d
 
 **Draft main message (pending F1–F3):** bulk LVs learned on pseudobulk recover donor-varying activity programs, not only cell types. CLAMP is the only method in the top group on both the sims and Perez2022, at a fraction of the cost.
 
-Evidence so far: signed Pearson r of the best LV with each program over genes. Sims: median over 10 sims x K 10–30, top 2,000 genes (Phase 1 read). Perez2022: K 52, seed 123, all scored genes (D13); ISG = cNMF K 30 #15 (interferon-stimulated genes, higher in SLE). Fit time: Marc's recorded Perez2022 runs (`references/runtime/pseudobulk/runtime_long.csv`, 4 threads, 3 seeds).
+Evidence so far: signed Pearson r of the best LV with each program over genes. Sims: Phase 1 read, top 2,000 genes. Perez2022: K 52, seed 123, all scored genes (D13); ISG = cNMF K 30 #15 (interferon-stimulated genes, higher in SLE). Fit times: Marc's recorded runs (`references/runtime/pseudobulk/runtime_long.csv`).
 
 | | Sims identity | Sims activity `2x` | Perez ISG gene r, export / cells build | Perez ISG donor partial r, export / cells | Perez fit time |
 |---|---|---|---|---|---|
 | CLAMPbase | 0.93–0.94 | 0.92 | 0.59 / 0.62 | 0.84 / 0.96 | 6 s |
 | CLAMPfull | not run (D2) | not run (D2) | 0.63 / 0.65 | 0.93 / 0.96 | 4–8 min |
 | Flashier | 0.95 | 0.92 | 0.31 / 0.33 | 0.59 / 0.48 | 3 min |
-| CoGAPS | not in 1.3b (1.3, K 49: almost no identity program) | not in 1.3b (1.3, K 49: ≤ 0.75) | 0.71 / 0.75 | 0.90 / 0.89 | 21–24 min |
+| CoGAPS | — (talking point 2) | — (talking point 2) | 0.71 / 0.75 | 0.90 / 0.89 | 21–24 min |
 | Next best | WGCNA 0.84 | ICA_paper 0.82 | PLIER 0.41 / 0.57 | PLIER 0.62 / 0.85 | PLIER 6–11 min |
 
-Shuffled-cells control (2.0a): ISG gene r ≤ 0.19 for every method, donor r below its null95. "Export" = the manuscript's pseudobulk (Zenodo export); "cells build" = our pseudobulk from the CELLxGENE cells, matched to the control (D12).
+Export = the manuscript's pseudobulk; cells build = ours from the CELLxGENE cells (D12). Shuffled-cells control: Log 2.0a (ISG gene r ≤ 0.16 for every method).
 
-Weak points: F1–F3 address the first three; the rest are discussion items.
-- Perez2022 rests on one dataset, one positive program, one seed and one K; the 0.59 / 0.63 / 0.71 ranking has no spread → F1.
-- CLAMPfull's distinguishing feature, LVs named by its gene-set prior, is untested → F2. Seen while planning: CLAMPfull's export `summary.csv` has only 12 LV–pathway pairs at FDR < 0.05 over 52 LVs.
-- Flashier ties CLAMPbase on the sims but drops on Perez2022, unexplained → F3.
-- Not addressed by tomorrow: CoGAPS was never on the 1.3b sims (talking point 2); every method fails at `1x`; the fits are ours, not Marc's (talking point 7).
+Not addressed by F1–F3 (discussion items): CoGAPS was never on the 1.3b sims (talking point 2); every method fails at `1x`; the fits are ours, not Marc's (talking point 6).
 
 Scratch branch `step-friday-checks` (from scratch `main`); outputs `perez/seeds/`.
 
 - [ ] **F1. Seed robustness on Perez2022 (main check).**
   - *Idea:* the Perez2022 ranking on the ISG program (CoGAPS ≥ CLAMPfull ≈ CLAMPbase, well above the rest) is not a seed-123 accident.
-  - *Experiment:* refit all 10 methods on the export build at seeds 456 and 789 (Marc's timing seeds). Same preprocessing and K 52: `perez/seeds/seed_<s>/{pseudobulk,preprocessing}` link to the export's (`output/01_model_building/00_pseudobulk/PBMC_Perez2022/`). Run through `run_perez_shuffled.sh`, which skips the build and preprocessing when they exist, with one change: an optional third argument for the fit seed (default 123), used only in `fits.txt`. Score each seed with `score_perez.sh` (unchanged) into `perez/seeds/seed_<s>/score`. Seed 123 is the existing `perez/score/`.
-  - *Check:* 10 `Z.csv` per seed; LV counts as seed 123 (52; CoGAPS and GSS may differ); `run_perez_shuffled.sh` at the default seed still writes the same `fits.txt` as before.
+  - *Experiment:* refit all 10 methods on the export build at seeds 456 and 789 (Marc's timing seeds), with the same preprocessing and K 52. Move the fit block of `run_perez_shuffled.sh` (`fits.txt`, `xargs`, `Z.csv` count) into `code/fit_perez.sh <dir> [seed=123]`. It reads `<dir>/preprocessing` and writes only `<dir>/{models,logs}`; `run_perez_shuffled.sh` calls it. `perez/seeds/seed_<s>/{pseudobulk,preprocessing}` are read-only links to the export (`output/01_model_building/00_pseudobulk/PBMC_Perez2022/`), needed by `score_perez.sh` (unchanged), which scores each seed into `perez/seeds/seed_<s>/score`. Seed 123 is the existing `perez/score/`. New `code/perez_seed_summary.py` concatenates each seed's `score/genes/{all,2000}/*/program_r.csv` and `donor_scores.csv` (no script wrote `perez/score/gene_scores.csv`) and writes `perez/seeds/summary.txt`.
+  - *Check:* 10 `Z.csv` per seed; LV counts as seed 123 (52; CoGAPS and GSS may differ); `fit_perez.sh` at seed 123 writes the same `fits.txt` lines as before; `perez_seed_summary.py` on seed 123 reproduces `perez/score/gene_scores.csv`.
   - *Decision rule (fixed 2026-12-10):* ISG (K 30 #15) gene r on all scored genes. "CLAMP in the top group" holds if, at each of the 3 seeds, CLAMPbase and CLAMPfull are each within 0.10 of the best method and above every method except CoGAPS. Otherwise the slide says "CLAMP is competitive" and names where it falls behind. Reported without a rule: min–max over seeds per method, for ISG and #19, gene r (all and top 2,000 genes) and donor partial r.
-  - *Cost:* per seed ≈ MOFA-FLEX 25 + CoGAPS 22 + PLIER 8 + CLAMP 6 + Flashier 3 + others 2 min of fits, 2 at a time (as `run_perez_shuffled.sh`) → about 35–40 min per seed; 2 seeds plus scoring ≈ 1.5 h. Disk about 0.8 GB. Milton is asleep, so the workstation is free.
+  - *Cost:* the two seeds run at once (two `fit_perez.sh`, 2 fits each; RAM is not a limit for a 13,221 x 209 matrix). The two MOFA-FLEX fits (≈ 25 min alone) share cores, since the manuscript rule sets no threads; CoGAPS 21–24 min. About 45–60 min wall, plus 2 min of scoring. Disk about 0.8 GB. Milton is asleep, so the workstation is free.
   - *Later use:* seed spread for 2.3; the Fig. 2a seed-variability worktree (`clamp-analyses-fig2-seeds`).
 - [ ] **F2. Does CLAMPfull name the ISG LV?**
   - *Idea:* CLAMPfull's prior puts the ISG program on an LV with an interferon pathway label, which CoGAPS does not give.
-  - *Experiment:* at each seed, take CLAMPfull's best LV for ISG (`gene_scores.csv` `best_lv`; first check its index against the `Z.csv` column names and `summary.csv`'s `LV` names). List that LV's `summary.csv` pathways at FDR < 0.05 (AUC, FDR). Same for PLIER, the other prior-informed method.
+  - *Experiment:* at each seed, take CLAMPfull's best LV for ISG (`program_r.csv` `best_lv`; check its index against `Z.csv` columns `LV<n>`, while `summary.csv` names them `LVLV<n>`). List that LV's `summary.csv` pathways at FDR < 0.05 (AUC, FDR). Same for PLIER. Seen while planning: the seed-123 export `summary.csv` has only 9 pairs at FDR < 0.05, in 5 of 52 LVs (LV23, 35, 44, 48, 49), so the prior may name few LVs. `perez_unmatched.py` does this lookup but misses the `LVLV` prefix, so its `clampfull_pathway` column is empty (step 8): fix the join there and reuse it, then rerun step 8 (minutes).
   - *Pass (fixed 2026-12-10):* at every seed, the top term by FDR of CLAMPfull's ISG LV is a GO BP term with "interferon" or "virus" in its name, at FDR < 0.05. Term names come from the GMT; no hand-typed genes.
   - *Cost:* minutes, after F1's fits.
   - *Later use:* 2.3 (CLAMPfull vs CLAMPbase on real data).
 - [ ] **F3. Why does Flashier drop on Perez2022?** (a reading; no decision rule)
-  - *Experiment:* per seed, Flashier's count of non-zero LVs (of 52; on the sims it kept 16–42 of 49). Whether its best ISG LV is an identity LV (`identity_check.csv`). Its loading zero share vs CLAMPbase's.
-  - *Cost:* minutes.
+  - *Seed 123 (seen in /simplify, 2026-12-10):* it keeps all 52 LVs (no pruning, unlike the sims), and its best ISG LV (33) matches no identity program (r 0.06). So neither explains the drop.
+  - *Experiment:* from F1's summary, Flashier's LV count and ISG r per seed. If the drop holds at every seed, it goes to the meeting as an open question; no more digging overnight.
   - *Later use:* talking point 3.
 - [ ] **S. Slide skeleton** (Milton, 2026-12-10; built while F1 runs, filled with F1–F3 in the morning). At most 10 slides: brief, simple messages, questions for the team, and the discussion items above.
-  - *Where and how:* the scratch repo, `slides/2026-12-11/` (`slides.qmd`, `custom.scss`, `Makefile`, `images/`). Copy the style of `/home/miltondp/projects/pivlab/cu-early-career-review-and-promotion/misc/mentoring_committee/2026-12-end_year/`: its `custom.scss` unchanged, and its YAML header (revealjs + beamer). The `Makefile` includes that repo's `env/quarto-deck.mk` by absolute path (local only). Questions go in the `.ask` hover badges, details in `::: {.notes}`, and each fact appears on one slide only. Scratch `.gitignore`: track `slides/` except `out/` and render files. *Check:* `make` builds `out/slides.{html,pdf}`, and `make check` reports that every slide fits.
+  - *Where and how:* the scratch repo, `slides/2026-12-11/` (`slides.qmd`, `custom.scss`, `Makefile`, `images/`). Copy the style of `/home/miltondp/projects/pivlab/cu-early-career-review-and-promotion/misc/mentoring_committee/2026-12-end_year/`: its `custom.scss` unchanged, and its YAML header (revealjs + beamer). The `Makefile` sets `DEPS = $(wildcard images/*) custom.scss`, then includes that repo's `env/quarto-deck.mk` by absolute path (local only). Questions go in the `.ask` hover badges, details in `::: {.notes}`, and each fact appears on one slide only. Scratch `.gitignore`: track `slides/` except `out/` and render files. *Check:* `make` builds `out/slides.{html,pdf}`, and `make check` reports that every slide fits.
   - *Manuscript framing:* Milton sent Maria a reduced manuscript with only the stable results (`~/Dropbox/tmp/manuscript_1204.pdf`, 2026-12-04). Its message: CLAMP is a scalable prior-informed factorization. (1) On pseudobulk it tracks cell-type composition best (Fig. 2a: CLAMPfull r 0.765, CLAMPbase 0.755, PLIER 0.722, CoGAPS 0.718, Flashier 0.634), and its modules carry the cell types' marker programs. (2) In GTEx its modules resolve subtissues and their cell types. (3) On ARCHS4, more training data gives more pathways (1,260 → 1,777 of 1,985), and K alone does not explain the gain. The Discussion names the limit this branch tests: "rare cell types or transient cell states ... may not be resolved".
   - *How the new results fit (Milton):* the manuscript scores pseudobulk at the B level (module activity vs known proportions per sample). Here we plant programs in single cells and score Z (gene loadings) against them, for identity programs (one cell type, which is composition) and activity programs (shared across cell types, e.g. the interferon response). This holds on real data too (Perez2022). We need donor variability to find activity programs (`2x` yes, `1x` no), which echoes the scaling result (more, and more varied, data gives more programs).
   - *Outline:*
@@ -102,9 +98,9 @@ Scratch branch `step-friday-checks` (from scratch `main`); outputs `perez/seeds/
     6. Perez2022: the interferon program (table from the evidence above; shuffled control; donor level).
     7. Robustness: F1–F3 (placeholders until the morning).
     8. Main message and fit with the paper (the framing above).
-    9. Discussion items: talking points 1–7 condensed (MOFA-FLEX settings, CoGAPS in the sims, Flashier's LV count, Perez2022 fits vs Marc's, manuscript fixes), plus where these results go in the paper (new figure, supplement or Discussion?).
-    10. Next steps: talking point 8, the D2 prior test, CLAMPfull on real data.
-- **Run (unattended; rule 9, COLLAB_LOG 2026-12-08):** one background job chains F1 fits → scoring → F2 / F3 tables → `perez/seeds/summary.txt` (F1 table with seed ranges and the rule's verdict, F2 terms and verdict, F3 counts). Wait on PIDs, never `pgrep -f`. Stop at the first clear answer; no debugging. Morning: record verdicts in the Log, update the draft message and the talking points, then draft the slides.
+    9. Discussion: talking points 1–6, condensed; where these results go in the paper (new figure, supplement or Discussion?).
+    10. Next steps: talking point 7, the D2 prior test, CLAMPfull on real data.
+- **Run (unattended; rule 9, COLLAB_LOG 2026-12-08):** one background job chains F1 fits → scoring → `perez_seed_summary.py` (F1 table with seed ranges and the rule's verdict) → F2 terms and verdict → F3 lines, all in `perez/seeds/summary.txt`. Wait on PIDs, never `pgrep -f`. Stop at the first clear answer; no debugging. Morning: record verdicts in the Log, update the draft message and the talking points, then fill the slides.
 
 ## Friday 2026-12-11: talking points
 
@@ -116,7 +112,7 @@ The collaborator meeting. Claude drafts the slides from this list; add to it as 
 2. **CoGAPS** (Marc's `cogaps.R`): 49–51 patterns at K 49 and almost no identity program recovered.
    - `cogaps.R` runs distributed CoGAPS: 9 workers per fit (about 9 cores), and `--n-threads` is ignored, with or without OpenMP (1.3d). Alone, 500 iterations take 28 s (5,000 ≈ 5 min, untested); the 94 min per fit in 1.3 was likely contention with the other fits.
    - Out of the 1.3b summaries. Discussion: run CoGAPS alone (not in parallel with other fits) and return it to the sims?
-3. **Flashier keeps only 16–42 of 49 LVs** (fewer than K): how to report it.
+3. **Flashier:** ties CLAMPbase on the sims (Phase 1 read) but keeps only 16–42 of 49 LVs there (fewer than K): how to report it. On Perez2022 it keeps all 52 and drops on the ISG program (F3).
 4. **Methods not on the simulations, and why** (Claude's suggestion): CLAMPfull and PLIER need gene sets, and simulated genes are anonymous; they are tested on real data in Phase 2 (D2 deferred, Milton 2026-12-08). MOFA-FLEX ran prior-free in 1.3c (D9); the manuscript runs its prior-informed variant. WGCNA was added in 1.3c (D8).
    - **MOFA-FLEX settings: ask Marc** (Milton, 2026-12-08). Our prior-free fit follows the v0.1.1 tutorial "MOFA-FLEX for MOFA users": spike-and-slab weight prior (SnS), lr 0.01, early-stopper patience 500, max_epochs 10,000 (default; stops at convergence, ≈ 2,500 epochs on `2x_r1`). Marc's `mofa_flex.py` uses Horseshoe (the docs: the prior that supports gene sets), the default lr 0.001 and patience 100, and `max_epochs` 1000 (`pseudobulk.yaml`), which may stop before convergence. What does he think, for both the prior-free and the manuscript fits?
 5. **CLAMP manuscript improvements** (Milton, 2026-12-08; found on `consensus-lvs`, its PLAN.md "Improvements to the CLAMP manuscript", plus this branch):
@@ -125,9 +121,8 @@ The collaborator meeting. Claude drafts the slides from this list; add to it as 
    - CLAMPfull package (pinned `748559a`): the tolerance stop never fires with `max.U.updates = Inf`; `doCrossval = FALSE` with a prior covering every gene crashes with NaNs (likely `getVarMultiplier`, mean over an empty set).
    - `preprocess.R`'s K rule (this branch, 1.3b): K from 4 to 49 across sims with identical settings (`1x_r5`: smooth singular values, K 4).
    - CoGAPS 3.26.0: the source tarball's `configure` never enables OpenMP (`AX_OPENMP: command not found`); no effect on `cogaps.R`, whose distributed mode ignores threads (item 2, 1.3d).
-6. **CLAMP vs Flashier on the sims** (Claude, 2026-12-09): CLAMPbase and Flashier tie on both program types; see the section "Phase 1 read for CLAMP".
-7. **Perez2022 fits are ours, not Marc's** (Milton, 2026-12-09): remind Marc that 2.0 uses fits we rebuilt locally with his unchanged Snakemake rules (pinned author export, seed 123; `norm.csv` 13,221 x 209, K 52, as his recorded runs), because his outputs were on neither pico nor readable on sakaiza. Ask whether he can share his `output/01_model_building/00_pseudobulk/PBMC_Perez2022` for a quick Z comparison (reproducibility check).
-8. **Next steps proposal** (Claude, 2026-12-10): after Friday, run 2.1 (cNMF tutorial gate) and a second real dataset (2.4) before 1.4. The sims already place CLAMP; the real-data result rests on one program in one dataset.
+6. **Perez2022 fits are ours, not Marc's** (Milton, 2026-12-09): remind Marc that 2.0 uses fits we rebuilt locally with his unchanged Snakemake rules (pinned author export, seed 123; `norm.csv` 13,221 x 209, K 52, as his recorded runs), because his outputs were on neither pico nor readable on sakaiza. Ask whether he can share his `output/01_model_building/00_pseudobulk/PBMC_Perez2022` for a quick Z comparison (reproducibility check).
+7. **Next steps proposal** (Claude, 2026-12-10): after Friday, run 2.1 (cNMF tutorial gate) and a second real dataset (2.4) before 1.4. The sims already place CLAMP; the real-data result rests on one program in one dataset.
 
 ## Phase 1 read for CLAMP (2026-12-09)
 
@@ -158,11 +153,9 @@ All kept genes:
 
 ## Status
 
-**Next:** F1–F3 overnight, with the slide skeleton (S) built while F1 runs (section "Friday 2026-12-11: debrief and overnight checks"); in the morning, fill the slides with F1–F3; after Friday, the order of 2.1 / 2.4 / 1.4 is discussed at the meeting (talking point 8).
+**Next:** the section "Friday 2026-12-11: debrief and overnight checks" (F1–F3 overnight, S meanwhile).
 
-**For Friday:** the debrief section and the talking points above (the slides are drafted from both).
-
-**Deadline:** collaborator meeting Friday 2026-12-11: present Phase 1 results (Phase 2 if ready).
+**Deadline:** collaborator meeting Friday 2026-12-11 (Phase 1 and the 2.0 pilot).
 
 **Blocked on:** nothing.
 
@@ -364,4 +357,4 @@ These used our donor layer (sim) and, on OneK1K, **no batch correction** (cNMF's
 - 2026-12-10: 2.0 ticked: a pass (Milton). Bulk LVs recover the SLE ISG program as real donor signal (CoGAPS, CLAMPfull, CLAMPbase best; shuffled control ≤ 0.17); one positive program, one seed, fits ours not Marc's. Step 8 label cutoffs stay provisional. Next: Friday slides, then 1.4.
 - 2026-12-10: /simplify on the 2.0 scratch code: shared `visibility.donor_pool` and the pipeline's `transform_ids` replace 3 copies each; raw-only read in `onek1k_subsample.py`; reruns of programs, labels, pool_diag, truth, unmatched, qc give identical outputs. Found: 7b(i) shuffles donor labels over all 261 CELLxGENE donors' cells before the pipeline keeps the 209 cohort donors, so shuffled samples hold some non-cohort cells and 7b(i) vs (ii) differ by more than the shuffle. The null is still a null and the ISG margin (≥ 0.44) is far larger, so the conclusion stands; fix (shuffle within cohort cells only) and rerun (~25 min) before 2.3 makes this control standard.
 - 2026-12-10: 2.0a done; 2.0 stands. Fixed control (cohort cells only, `perez/shuffled_v2`; 12,425 kept genes vs 12,413; 10 fits ok, 39 min) vs old: gene r within ±0.05 for every method and candidate except GSS (13 LVs, up to 0.21) and CLAMPfull K20_4 / K30_8 (−0.13 / +0.10). ISG all genes, cells / fixed control: CoGAPS 0.75 / 0.11, CLAMPfull 0.65 / 0.14, CLAMPbase 0.62 / 0.13; donor r ≤ 0.24 (null95 0.22–0.29). #19 donor r real 0.79–0.87 vs fixed control ≤ 0.34 (below its null95). Post-/simplify code: full subsample identical to `cells.h5ad`; rescoring the real cell build identical file by file.
-- 2026-12-10: Friday debrief (Milton): CLAMP is the only method in the top group on both pilots (sims: ties Flashier; Perez2022 ISG: CoGAPS 0.71 > CLAMPfull 0.63 ≈ CLAMPbase 0.59, Flashier 0.31), with the fastest fit among them (6 s vs CoGAPS 22 min). The real-data result is thin (one program, seed, K), so F1–F3 (seed robustness, CLAMPfull's ISG label, Flashier's drop) were planned with fixed rules, to run overnight in a new session.
+- 2026-12-10: Friday debrief (Milton): draft main message (CLAMP the only method in the top group on both pilots) and F1–F3 with fixed rules, plus slide plan S, to run overnight in a new session. /simplify of the plan: F1's fits move into `fit_perez.sh` (no build code near the export links), both seeds at once; F3's seed-123 answers found (Flashier keeps 52 LVs, ISG LV not an identity LV); `perez_unmatched.py`'s CLAMPfull pathway join is broken (`LVLV` prefix; step 8's column empty), fixed in F2.
