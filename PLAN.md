@@ -17,9 +17,18 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 | scsim2 (Kotliar's newer simulator) | `lib/scsim2` (symlink to the `consensus-lvs` clone, pinned) |
 | Earlier work | branch `consensus-lvs`, its `PLAN.md` (Phase 4; Log 2026-12-05 to 12-06) |
 
-## How to resume
+## Where to resume
 
-1. Read Status (the **Next** line), then the last Log entries, then "How we work".
+This block stands on its own: each step starts in a new session (Step workflow).
+
+- **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done; scratch `main` is at `f45a23f`.
+- **Next:** 2.4 (OneK1K first) → 1.4 → 1.5 (if time); 4.1 Stage A alongside 2.4, while its cNMF runs, in its own worktree (Phase 4; Milton, 2026-12-11; not started).
+- **Starting 2.4:** plan it first (planning task: plan only, small read-only checks). Open with 2–3 lines on where it sits (claim → Phase 2 → 2.4) and what it feeds, then the idea, the smallest experiment, the result that would kill it and the decision rule (How we work, rule 2). Inputs: the OneK1K manuscript raw h5ad (Key facts, "Manuscript single-cell data"), the 2.0 pipeline and 2.1 gate settings (their Log entries and scratch README). Then `git -C data/sc_programs/scratch switch -c step-2-4-onek1k` from scratch `main`.
+- **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
+- **Blocked on:** nothing.
+
+Before acting:
+1. Read the last Log entries, then "How we work".
 2. Read Key facts before running anything; read Deviations before reporting any result.
 3. Scratch code lives in the nested git repo `data/sc_programs/scratch/` ("Step workflow"); its `README.md` says what each script did, which ones are reused, and their known debt. Run scripts from the worktree root, in the env each script's docstring names.
 
@@ -43,8 +52,8 @@ The rules in CLAUDE.md ("How we work") apply. These add to them; they merge the 
 
 - Scratch code is versioned in a **nested git repo** at `data/sc_programs/scratch/` (inside the gitignored `data/`; local only, never pushed). It tracks `code/` and `README.md`; outputs and `prev/` (read-only links to earlier results) are ignored.
 - Starting a step: `git -C data/sc_programs/scratch switch -c step-<n>-<topic>` from scratch `main`.
-- Ending a step: Milton asks for /simplify and/or a code review over both repos (this worktree's diff and the scratch step branch); then commit on the step branch. When the step is ticked, merge into scratch `main` and record the scratch commit hash in the Log entry.
-- Commit (either repo) only when Milton asks. Code moves into the Snakemake pipeline only when a result goes into the manuscript (CLAUDE.md, "New analysis").
+- Ending a step, in order; Claude proposes each part and Milton starts it: /commit; /simplify, then /commit; /code-review (Claude says whether the step is critical), then /commit; then merge the step branch into scratch `main` (record the scratch commit hash in the Log entry). If /simplify or /code-review raises a finding that changes results, rules or a decision, stop and ask before going on. /commit, /simplify and /code-review cover both repos (this worktree and the scratch step branch). Milton then pushes and starts the next step in a new session, so "Where to resume" must stand on its own.
+- Commit (either repo) only when Milton asks. Steps end in scratch. Promotion (scratch code into the Snakemake pipeline, CLAUDE.md "New analysis") happens only once an idea is established and its result goes into the manuscript: in Phase 3, as a PR for Marc.
 
 ## Friday 2026-12-11: debrief and overnight checks (outside the phases)
 
@@ -168,11 +177,7 @@ All kept genes:
 
 ## Status
 
-**Next:** 2.4 (OneK1K first; to plan in a new session) → 1.4 → 1.5 (if time); 4.1 Stage A alongside 2.4, while its cNMF runs (Milton, 2026-12-11; not started).
-
-**Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
-
-**Blocked on:** nothing.
+Next step, deadline and blockers: "Where to resume".
 
 ### Phase 1: Simulations, all manuscript methods (first main result)
 
@@ -267,11 +272,14 @@ Idea: what goes into the manuscript leaves the scratch repo and enters the pipel
 
 - [ ] 3.1 Inventory: for each scratch script behind a manuscript result, the repo code that does the same job (used, or checked to match), or why none fits.
 - [ ] 3.2 Port into the pipeline as CLAUDE.md "New analysis" says (scripts in `scripts/<area>/`, rule, config, tests, notebook). The Deviations table becomes the Methods text.
+  - Each new external input (e.g. the OneK1K and Perez2022 h5ad files, the HGNC table of D13) gets an entry in `workflow/config/*inputs.json` (URL, version, sha256), with a note on whether it derives from individual-level or access-controlled data (a reading for Milton to check, not a verdict).
 - [ ] 3.3 Pull request to `main` (origin), for Marc's review.
 
 ### Phase 4: Biological application
 
 Idea (Milton, 2026-12-11): the paper lacks an exciting biological application. Two candidates, each designed in small stages; designs to agree. Moves to its own worktree from `main` when 4.1 Stage A starts, leaving a one-line pointer here (Milton, 2026-12-11): different data, rules and figures from the single-cell work that Phase 3 merges.
+
+- *Worktree setup:* scratch code in a nested local git repo at the new worktree's root (`scratch/`, ignored by the root repo; tracks `code/` and `README.md`; outputs in `scratch/out/<step>/`), with the same step workflow as here and promotion only once a result is established (as in Phase 3).
 
 - [ ] 4.1 **Drug-disease prediction at the top hits**. *Idea:* modules from a larger ARCHS4 CLAMPfull model rank known indications among the top drugs of each disease better than single genes; AUROC on labelled pairs (manuscript PR #16, Fig. 4: consensus MGMs 0.637 vs gene-based 0.581) does not measure this. Milton's hypothesis: 22k genes carry more information than about 1.7k LVs, so a K 5,000 model (Marc, pico `/pividori_lab/marc_projects/clamp-k5000/output/seed123/CLAMPfull_canonical/`) may be needed. Single models only (consensus MGMs are a separate idea that needs its own test); averaging individual models is allowed. *Code:* `workflow/rules/archs4_drug_diseases.smk`. Its prediction h5 files (`predict_module_based.py`, `predict_single_gene.py`) hold every drug x disease pair, so the top-hits scorer is new but reads them; its `drug_disease_topk_comparison` is top LVs per trait, not top drugs, and `prepare_method_comparison.py` scores only the labelled pairs. Aggregation over thresholds and tissues as `aggregate_predictions.py` (mean over thresholds, max over tissues). The pipeline's module predictions are consensus only (`dd_model_dir`); single seeds need a scratch run.
   - *Metric, fixed before looking:* per disease, rank all 337 drugs (unlabelled pairs = not indicated) and score the known indications in the top k (precision@k, average precision); AUROC beside it. Not on the 685 labelled pairs alone: 78% are indications, so precision there starts at 0.78.
