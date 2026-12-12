@@ -104,3 +104,8 @@ Entry format:
 - Context: the Perez2022 slide showed "0.71 / 0.75" (two pseudobulk builds) next to a 3-seed column, and its note said donor r used "the best LV" when the code picked the best donor LV independently of the gene match.
 - Feedback: "it's confusing to have these '... / ...' and then the three seeds, unless you convince me is good to have it"; Milton read donor r as the gene-matched LV's B row.
 - Lesson: one value or one range per table cell, with its meaning in the caption; a second variant goes to the notes. Before describing a metric on a slide, check the code's definition (which LV, which matrix) and state it in Z / B terms.
+
+## 2026-12-12: test a reproduction rule on the published outputs first (Claude's own lesson)
+- Context: 2.1's criteria (1) "K 7 most stable" and (3) "alpha split by donor without correction" came from the tutorials' text. The tutorials' own figures show K 5 as most stable and alpha on one program, so both rules failed on the reference itself. The parser self-check tested only criterion 2. This repeats the 2026-12-10 lesson.
+- Feedback: self
+- Lesson: when a gate compares against published outputs, run every criterion on the published outputs themselves (figures, saved tables) before fixing it. If the publication's text and its outputs disagree, use the outputs and flag the disagreement.
