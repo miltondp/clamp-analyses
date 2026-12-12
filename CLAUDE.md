@@ -104,3 +104,5 @@ Research goes in three phases:
 - `COLLAB_LOG.md` records what we learn about working together. Read it at the start of a session.
 - When I give feedback on how you work (format, length, process, judgment), add an entry right away: date, what you did, my feedback, and the lesson as a rule you will follow. Also log a lesson you notice yourself, and mark it as yours.
 - Don't edit the rules above during the trial. Lessons stay in the log until we fold them into a polished CLAUDE.md.
+
+@COLLAB_LOG.md

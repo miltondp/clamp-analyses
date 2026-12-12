@@ -109,3 +109,63 @@ Entry format:
 - Context: 2.1's criteria (1) and (3) came from the tutorials' text and failed on the tutorials' own figures too (PLAN 2.1 *Result*); a repeat of 2026-12-10.
 - Feedback: self
 - Lesson: as 2026-12-10, plus: when a gate compares with published outputs, run every criterion on those outputs before fixing it; where the text and the outputs disagree, use the outputs and flag it.
+
+## 2026-12-12: use parallel agents for multi-source exploration
+- Context: Imported from biclustering-twas-manuscript (2026-12-09). For a plan, Claude launched parallel read-only agents over several sources while it read the notes itself.
+- Feedback: "feel free to kick off different agents to explore things if you need that's better (if you think this is good, you should probably always do it)".
+- Lesson: when a task means reading across several sources (repos, worktrees, papers, outputs), launch parallel read-only agents with narrow briefs and say so up front; keep simple lookups inline.
+
+## 2026-12-12: planning tasks produce the plan only
+- Context: Imported from biclustering-twas-manuscript (2026-12-09). Claude's plan mixed writing PLAN.md with running the first analyses.
+- Feedback: "I only want to write the plan now, not run anything (unless it's small checks to assess feasibility)".
+- Lesson: in a planning task, run nothing beyond small read-only feasibility checks; everything else goes into PLAN.md as steps.
+
+## 2026-12-12: /code-review on plans and prose
+- Context: Imported from biclustering-twas-manuscript (2026-12-09). Milton wanted /code-review to review PLAN.md, not only code.
+- Feedback: record the mapping in the log rather than edit the frozen CLAUDE.md rules.
+- Lesson: /code-review on plans and docs maps "correctness bugs" to (a) facts that disagree with their source (numbers, paths, scratch commit hashes, settings, checked against `output/`, scratch outputs, scripts and Deviations), (b) logic gaps (a planned check that can't support its claim, a missing control or null, circularity, a post hoc choice not marked), (c) contradictions across PLAN.md sections, the scratch README and this log, (d) overclaims, (e) broken pointers (file paths, section names, D-labels). State the mapping up front, and review the step's committed work, not only the working tree.
+
+## 2026-12-12: bring in code from other branches piece by piece
+- Context: Imported from biclustering-twas-manuscript (2026-12-09). Claude planned a full merge of a 21-commit PR when the step used only two modules.
+- Feedback: "make sure you only merge things that are necessary for the current step ... this reduces complexity of the code and my review of it".
+- Lesson: take from other branches or worktrees (`consensus-lvs`, the Perturb-seq worktrees, `main`) only the files and functions the current step uses (whole files via `git checkout <branch> -- <path>`, single functions copied with the source commit named).
+
+## 2026-12-12: end-of-step order, merge scratch last
+- Context: Imported from biclustering-twas-manuscript (2026-12-10). Claude merged the scratch step branch into scratch `main` before /simplify and /code-review.
+- Feedback: "when we are done with a step, I usually like to `/commit`, then `/simplify` (and `/commit`), and then, if the step is critical, run a `/code-review`"; merge the scratch branch "after the `/code-review` step".
+- Lesson: follow that order (PLAN.md "Step workflow (code)") and merge the step branch into scratch `main` last.
+
+## 2026-12-12: Milton decides when to run /simplify and /code-review
+- Context: Imported from biclustering-twas-manuscript (2026-12-12). At the end of a step, Claude ran /simplify and /code-review on its own, reading the end-of-step order as standing permission.
+- Feedback: "it's fine to do it now, but I'd like to decide that in the future".
+- Lesson: at the end of a step, propose /commit, /simplify and /code-review (say whether the step is critical) and wait for Milton to start each; the order says what comes next, not that Claude starts it.
+
+## 2026-12-12: stop the end-of-step chain on important findings
+- Context: Imported from biclustering-twas-manuscript (2026-12-11). Claude ran /commit, /simplify, /commit, /code-review as one sequence, applying /simplify fixes without a pause.
+- Feedback: "if simplify or code-review raises important issues, then you should stop the chain and ask me".
+- Lesson: after /simplify and after /code-review, apply only cleanups and clear fixes; if a finding changes results, rules or a decision (a number in the plan, a Deviation, a pass/fail), stop, report it with a recommendation, and wait before committing, merging or going on.
+
+## 2026-12-12: one session per step
+- Context: Imported from biclustering-twas-manuscript (2026-12-10). After a step's review fixes, Claude proposed starting the next step in the same session.
+- Feedback: after finishing a step and being happy with it, Milton pushes manually, restarts the session, and starts the next step in a new session.
+- Lesson: at the end of a step, leave PLAN.md "Where to resume" complete enough for a fresh session; don't start the next step or push; say the step is ready to push.
+
+## 2026-12-12: reviewers read scripts, not notebook JSON
+- Context: Imported from biclustering-twas-manuscript (2026-12-10). For /simplify, Claude excluded `.ipynb` files from reviewer diffs.
+- Feedback: "the reviewers should always read only the .py files ... the .ipynb might be helpful if we are reviewing specific results, like outputs, figures, etc, but usually not necessary".
+- Lesson: in /simplify and /code-review, exclude `*.ipynb` (including `*.executed.ipynb`) and rendered slides from reviewer diffs; point to scripts and `.qmd` sources; when a review needs results, extract only text outputs or figure files.
+
+## 2026-12-12: give the big picture before a step's plan
+- Context: Imported from biclustering-twas-manuscript (2026-12-11). Claude's step plan used plan-internal labels and an inherited threshold without saying where the step sits or why the threshold was kept.
+- Feedback: "I'm not sure what we are exactly doing here; feels like we are testing something? I guess I need to have a big picture of the plan."
+- Lesson: open each step's plan with 2–3 lines on where it sits (claim → phase → step) and which result it feeds; gloss plan labels (D-labels, F-labels, CLAUDE.md sections) on first use; give the reason behind each inherited choice, or flag it when the reason is weak.
+
+## 2026-12-12: /simplify on docs, mapping stated up front
+- Context: Imported from biclustering-twas-manuscript (that repo's CLAUDE.md, "Plans and skills"); extends 2026-12-07 "/simplify covers the docs too".
+- Feedback: /simplify also covers prose and docs, with each code angle mapped to the document.
+- Lesson: when /simplify covers PLAN.md, this log or the scratch README, say up front how each review angle maps to docs (reuse → repeated facts with one home; simplification → stale or superseded text; efficiency → length).
+
+## 2026-12-12: check a workflow rule's context before importing it
+- Context: Claude's import plan carried biclustering-twas's per-step promotion (scratch code into the pipeline at the end of each step) into a Phase 4 worktree template.
+- Feedback: there the pipeline is ours and the paper is almost ready; here the Snakemake repo is maintained by Marc and we are testing ideas that may not work, so scratch code is promoted only once an idea is established (e.g. simulations show CLAMP is good enough), into the pipeline as this repo handles established analyses, as a PR for Marc.
+- Lesson: before carrying a workflow rule from another repo, check that repo's situation (who maintains the pipeline, how settled the work is). Here, steps end in scratch; promotion is Phase 3 only.
