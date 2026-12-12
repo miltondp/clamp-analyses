@@ -106,6 +106,6 @@ Entry format:
 - Lesson: one value or one range per table cell, with its meaning in the caption; a second variant goes to the notes. Before describing a metric on a slide, check the code's definition (which LV, which matrix) and state it in Z / B terms.
 
 ## 2026-12-12: test a reproduction rule on the published outputs first (Claude's own lesson)
-- Context: 2.1's criteria (1) "K 7 most stable" and (3) "alpha split by donor without correction" came from the tutorials' text. The tutorials' own figures show K 5 as most stable and alpha on one program, so both rules failed on the reference itself. The parser self-check tested only criterion 2. This repeats the 2026-12-10 lesson.
+- Context: 2.1's criteria (1) and (3) came from the tutorials' text and failed on the tutorials' own figures too (PLAN 2.1 *Result*); a repeat of 2026-12-10.
 - Feedback: self
-- Lesson: when a gate compares against published outputs, run every criterion on the published outputs themselves (figures, saved tables) before fixing it. If the publication's text and its outputs disagree, use the outputs and flag the disagreement.
+- Lesson: as 2026-12-10, plus: when a gate compares with published outputs, run every criterion on those outputs before fixing it; where the text and the outputs disagree, use the outputs and flag it.
