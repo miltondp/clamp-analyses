@@ -165,6 +165,6 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Lesson: from a pilot, take each worker's steady-state memory (watch it while running; RSS double-counts shared pages, so check `free` too), multiply by the planned workers, add the other jobs' budgets, and keep at least about 30 GB free before an unattended run.
 
 ## 2026-12-12: watch overnight runs, don't just launch them
-- Context: Claude launched the 2.4 overnight chain (cNMF + two builds, about 10 h) and reported; a failure at night would have gone unnoticed until morning.
+- Context: Claude launched the 2.4 overnight chain (cNMF + two builds, overnight) and reported; a failure at night would have gone unnoticed until morning.
 - Feedback: "what happens if the jobs stop for an error in the middle of the night? ... shouldn't you be monitoring or checking the jobs? ... if there is an error, you could diagnose in the middle of the night and probably make some adjustments".
 - Lesson: with every unattended run, start a watcher (waiting on PIDs and log lines, never `pgrep -f` of its own text) that re-invokes Claude on a failed stage, a traceback, low memory, a dead chain or completion. Overnight, fix only infrastructure or glue-code failures (memory, paths, flags) and rerun the failed stage with the same scientific settings; anything that would change a result waits for Milton. Log every action in the run log and PLAN.md. On completion, run the read-only checks and leave the report ready.
