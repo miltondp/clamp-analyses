@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 2.4d (lung at 10 seeds): code ready on scratch branch `step-2-4d-lung-seeds`, run to launch tonight (2026-12-16) when Milton leaves (2.4d *Progress*). 2.4c is closed and merged (scratch `fdfad57`). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** 2.4d (lung at 10 seeds; status in its *Progress*). 2.4c is closed and merged (scratch `fdfad57`). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -405,7 +405,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - *Surprise:* the 2.4 CoGAPS ISG gap on OneK1K (0.15) was seed 123 alone; CoGAPS reaches 0.53 and 0.58 at seeds 456 and 789. CLAMPfull at seed 789 on the lung is the mirror case. Single-seed method rankings on real data are fragile, for CoGAPS and CLAMPfull alike.
     - *Reading:* ISG is the robust real-data result: two datasets, three seeds, with CLAMP in the top group (OneK1K) or competitive (Perez2022).
     - *Decision (Milton, 2026-12-16):* the lung is a **secondary result**, as the rule fixed before running says. It is still reported, probably with a main-text figure, and the text says clearly, with numbers, that the lung activity programs are less robust than blood ISG (CLAMPbase's steady recovery included). 2.4d adds seeds to give that context.
-- [ ] 2.4d **Lung at 10 seeds** (Milton, 2026-12-16; context for the secondary lung result, Milton runs it later). Scratch branch `step-2-4d-lung-seeds` from scratch `main` after 2.4c's end-of-step order.
+- [ ] 2.4d **Lung at 10 seeds** (Milton, 2026-12-16; context for the secondary lung result). Scratch branch `step-2-4d-lung-seeds`.
   - *Where it sits:* 2.4c found the lung cell-cycle survivors seed-dependent (G2M 2 of 3 seeds, E2F 1 of 3; margins 0.25–0.33). Ten seeds give a pass rate and show whether CLAMPfull's drop at seed 789 is rare or common. It doesn't change the lung's status (secondary) or any rule.
   - *Experiment:* seven new seeds on the lung export (K 18) and `shuffled_k18`, all 10 methods. No method is skipped: leaving a slow method out of the best-vs-best rule would bias the margin, and MOFA-FLEX is the control's best method on G2M (Milton, 2026-12-16). Then score, apply `survival.py` per seed, and run `seed_summary.py --seeds` with all 10.
     - Seeds: 123, 456 and 789 exist. The new ones are 101, 202, 303, 404, 505, 606 and 707, fixed now.
@@ -414,14 +414,13 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - CLAMPfull's and CLAMPbase's gene r (all genes) and donor matched r, median and range over the 10 seeds;
     - the number of seeds where CLAMPfull's gene-matched LV falls below its donor null95;
     - the other methods' range.
-  - *Figure (proposal):* each survivor's margin per seed (dots) with a line at 0.30: blood ISG (3 seeds, 2.4c) beside lung G2M and E2F (10 seeds).
-  - *Code:* `run_seeds.sh` gets a start delay between fit sets (env, default 0). Each lung set opens with CoGAPS (about 7 worker processes for 12 min), and the delay keeps only one CoGAPS running at a time. At most about 6 sets run at once (MOFA-FLEX about 84 min, about 1.2 cores and 5.5 GB per fit). *Check:* a dry listing of the planned sets and start times; seed 123 through the changed script is still byte-identical.
+  - *Figure (`code/seed_margin_fig.py`):* each survivor's margin per seed (dots) with a line at 0.30: blood ISG (3 seeds, 2.4c) beside lung G2M and E2F (10 seeds).
+  - *Code:* `code/run_lung10.sh` (launch and watch commands in its header). `run_seeds.sh` starts one fit set every 14 min (env `STAGGER`), so only one set at a time runs CoGAPS and about 6 sets overlap (sizes: Key facts, "Lung fit sets").
   - *Check:* 10 non-empty Z and B files per new seed dir; survival at seeds 123, 456 and 789 is unchanged in the 10-seed summary.
-  - *Cost:* 14 fit sets, about 4.5–5.5 h unattended with the watcher at load ≤ 30, peak about 35 GB, and about 6.5 GB of disk (0.47 GB per set in 2.4c; first written as 4.5). Milton (2026-12-16): run it tonight, when he leaves.
-  - *Progress (2026-12-16):* code ready, run not started. Launch and watch commands: header of `code/run_lung10.sh` (one set every 14 min).
-    - `run_seeds.sh` also scores one seed at a time now: scoring 14 sets at once would have run 14 jobs with uncapped threads.
+  - *Cost (estimate):* 14 fit sets, about 4.6 h unattended with the watcher; load about 20, peak about 35 GB of RAM, 6.5 GB of disk.
+  - *Progress (2026-12-16):* code ready; the run starts tonight, when Milton leaves.
     - Checks: with stub fits, the 14 sets start in order at the set spacing, the default keeps 2.4c's order, and a failed fit logs a nonzero exit. Seed 123 through the changed script leaves all 283 score and survival files byte-identical. The 3-seed summary keeps every number, and the figure shows the 2.4c margins.
-    - *Limit to state in the report:* seeds vary the fits only; donors, cNMF programs and the cell shuffle behind the control stay the same.
+    - Report with the limit in Key facts ("What the seeds vary").
 
 ### Phase 3: Merge into `main` (Marc reviews)
 
@@ -504,6 +503,8 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - **Why the activity program is the hard one:** only about 74 of its 1,000 genes are among cNMF's 2,000 over-dispersed genes (pilot). DE location 1.0 means a mean log2 fold change of 1.67 (median FC 2.83, 66% of DE genes with FC ≥ 2).
 - **Perez2022 (paper: `bib/Perez2022/`, supplement "Single-cell RNA-seq data preprocessing"):** 23 pools of 7–19 donors in 4 processing batches (= `Processing_Cohort`; batch 1 is ImmVar healthy only); Freemuxlet + Scrublet doublets removed, cells with 100–4,000 genes, platelets and RBCs removed → 1,263,676 cells (= the CELLxGENE file, 261 donors); ComBat on pool. In the CELLxGENE obs: `library_uuid` (88) are lanes of pools (grouping by donor set gives 24 pools, mostly 4 lanes each, each in one batch); counts in `raw.X`, symbols in `feature_name`; no `batch_cov`. cNMF's `Preprocess` needs `scikit-misc` and `harmonypy`, not in `clamp-analyses`: installed with `--no-deps` into the scratch `pylib/` (gitignored), added to `PYTHONPATH`.
 - **CoGAPS CPU use (2.4c):** `cogaps.R` runs `distributed = "genome-wide"` with nSets = genes/2500, so each fit runs about 6–7 worker processes (lung 7, OneK1K and Perez2022 6), not its 4 threads; `NT` does not cap it. Size parallel fit sets on that.
+- **Lung fit sets (2.4c):** a set (10 methods, one build, one seed) takes about 84 min, set by MOFA-FLEX (about 1.2 cores, 5.5 GB). CoGAPS runs in its first 10–13 min. Disk 0.47 GB.
+- **What the seeds vary (2.4c, 2.4d):** the fits only. The donors, the cNMF programs and the cell shuffle behind the control stay the same, so "passes at every seed" says nothing about those.
 - Hardware: 32 cores, 125 GB RAM, RTX 4090 24 GB.
 
 ## Log
