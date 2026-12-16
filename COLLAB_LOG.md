@@ -178,3 +178,8 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: the 2.4b report called a program's top genes "classic cell-division genes" from memory, though `label_programs.py`'s ORA results were at hand.
 - Feedback: "if you want to understand a gene set, you run a gene set enrichment analysis, not from your memory".
 - Lesson: describe a program or LV only by enrichment results (term, overlap, adjusted p, from `label_programs.py` or the fit's own `summary.csv`), with term names read from the gene set file; name genes only as "top genes", without a functional label.
+
+## 2026-12-15: check that programs are the same before grouping them (Claude's own lesson)
+- Context: the 2.4b report called four survivors "one cell-cycle program" and said "only CLAMP recovers it"; /code-review found two programs (G2M, E2F; donor usage r 0.16) and that only CLAMPfull passes on its own margin.
+- Feedback: self (from /code-review)
+- Lesson: before calling programs at different K "the same", check their gene spectra r and donor-usage r; before writing "only X", check every method's numbers against the stated cutoff.
