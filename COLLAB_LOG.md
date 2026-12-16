@@ -183,3 +183,8 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: the 2.4b report called four survivors "one cell-cycle program" and said "only CLAMP recovers it"; /code-review found two programs (G2M, E2F; donor usage r 0.16) and that only CLAMPfull passes on its own margin.
 - Feedback: self (from /code-review)
 - Lesson: before calling programs at different K "the same", check their gene spectra r and donor-usage r; before writing "only X", check every method's numbers against the stated cutoff.
+
+## 2026-12-16: never drop a method from a comparison to save time
+- Context: for 10 lung seeds, Claude proposed refitting 9 methods and entering MOFA-FLEX at its 3-seed maximum, a stand-in of our own, to save about 4 h.
+- Feedback: "I'd run all the methods as we are doing for the other datasets (do not skip any of them since we can introduce bias)".
+- Lesson: in a rule that compares methods (best vs best, ranks), run every method at every setting; reduce cost through scheduling (staggering, fewer settings), never through a stand-in for a method's result.
