@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 2.4c (3 seeds; lung first; result in 2.4b *Result*), starting with the null95 fix and donor rescore (2.4c *Code first*; Milton 2026-12-15). 2.4b's /code-review is done and scratch `step-2-4b-lung` is merged. Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** Milton reads the 2.4c *Result* (ISG robust at 3 seeds in both blood datasets; lung cell-cycle seed-dependent), then the end-of-step order for scratch `step-2-4c-seeds` (not committed yet). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -377,6 +377,35 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - *Check:* 10 non-empty B and Z files per build and seed; seed 123 rescored from the existing fits reproduces `survival.txt`.
   - *Code first:* (1) `onek1k_bulk.py` `null95` re-residualizes each permuted target (2.4b *Result*); check it on a toy with many covariates (null95 near the true 95th percentile), then rescore the donor columns of the lung, OneK1K and Perez2022 from the existing fits (minutes; gene r unchanged) and report which donor r change side of the null. (2) A `SEED` override and seed-suffixed model and score dirs; the control refit moved into the build branch (scratch README 2.4b, "Not done").
   - *Cost:* lung about 3 h at ≤ 30 cores (MOFA-FLEX-bound, 4 fit sets). OneK1K is CoGAPS-bound (2.4 *Cost*), so plan it separately with a pilot.
+  - *Plan as run (2026-12-15; scratch `step-2-4c-seeds`, chain log `seeds24c/run.log`):*
+    - Builds (real / matched-K control): lung export K 18 / `shuffled_k18`; Perez2022 `unshuffled` / `shuffled_v2` (K 52); OneK1K `cells` / `shuffled_k114`.
+    - Seed dirs `<dataset>/seeds/<build>_s<seed>/` (F1's pattern; seed 123 links the existing models); `code/run_seeds.sh`, `code/seed_summary.py`.
+    - Fixed before running: a survivor that fails 2.4b's rule at any seed is *seed-dependent* and stays out of the main message as robust; CLAMP's place in F1 wording per seed.
+  - *Progress (2026-12-15):*
+    - **null95 fix** (`onek1k_bulk.py`: each permuted target is re-residualized on the proportions). Toy (400 reps, y independent of S): exceedance of the new null95 is 0.03–0.07 at lung, Perez2022 and OneK1K sizes. The old one gives 0.71 (best LV) and 0.23 (matched LV) at the lung's 100 donors and 60 covariates, and 0.04–0.08 elsewhere.
+    - **Donor rescore** (`code/rescore_donor_null.sh`, 12 score dirs, 3 min; old files kept as `donor_scores.v1.csv`). Every r column is identical; only the nulls move. Lung median matched null95 goes from 0.19 to 0.31 (build) and from 0.19 to 0.22 (control); OneK1K and Perez2022 move by ≤ 0.01.
+    - **Lung survivors, donor matched r vs the new null95:** CLAMPfull 0.53 / 0.32 (G2M K 8 #7), 0.50 / 0.29 (E2F); CLAMPbase 0.49 / 0.34, 0.39 / 0.34. Now below their null: CoGAPS, PCA and PLIER on G2M, and PLIER (0.31 / 0.31) and flashier on E2F. E2F stays above for CoGAPS (0.38 / 0.32) and MOFA-FLEX (0.36 / 0.26).
+    - **Seed 123 through `run_seeds.sh`:** rescoring from the existing fits gives byte-identical survival csv, gene scores and donor scores for all three datasets.
+    - **Chain** (lung → Perez2022 → OneK1K) started 21:35 with `watch_chain.sh`. Surprise: CoGAPS runs genes/2500 worker processes per fit (`distributed = "genome-wide"`), not 4 threads, so 4 lung fit sets at once reached load 38 on 32 cores. Perez2022 and OneK1K now run one seed at a time (2 sets). New estimate: done about 04:00–05:00.
+    - **Chain done** 2026-12-16 05:54; every stage exits 0 and there were no watcher alerts. Every seed dir has 10 non-empty Z and B files. Fit wall times: lung 1 h 25 m (4 sets at once), Perez2022 1 h 8 m, OneK1K 5 h 41 m (2 sets per seed; CoGAPS-bound). New output 6.6G.
+  - *Result (2026-12-16; `<dataset>/seeds/summary.txt`, `survival_s{123,456,789}.csv`):* **ISG survives at every seed in both blood datasets. The lung cell-cycle programs are seed-dependent** (rule fixed before running).
+
+    | Survivor | margin, seeds 123 / 456 / 789 | passes | best method (gene r range) |
+    |---|---|---|---|
+    | Lung G2M (K 8 #7; K 9 #7 the same) | 0.33 / 0.33 / 0.25 | 2 of 3 | CLAMPfull at 123 and 456, CLAMPbase at 789 (0.51) |
+    | Lung E2F (K 20 #14) | 0.30 / 0.28 / 0.25 | 1 of 3 | CLAMPfull at 123 and 456, CLAMPbase at 789 (0.50) |
+    | OneK1K ISG (K 20 #16; K 30 #16 within 0.03) | 0.63 / 0.58 / 0.62 | 3 of 3 | flashier 0.75 at every seed |
+    | Perez2022 ISG (K 20 #11; K 30 #15 within 0.04) | 0.55 / 0.58 / 0.56 | 3 of 3 | CoGAPS 0.73–0.76 |
+
+    - *Lung:* the control's best gene r is stable at 0.23–0.26. What moves is CLAMPfull's build r: G2M 0.56 / 0.58 / 0.43, E2F 0.55 / 0.53 / 0.45. At seed 789 its gene-matched LV also loses the donor signal (donor matched r 0.15 and 0.23, below the null 0.29–0.30, against 0.47–0.53 at the other seeds). CLAMPbase is steady: gene r 0.47–0.51 and donor r 0.49–0.53 (G2M) and 0.39–0.44 (E2F), above the null (0.33–0.35) at every seed. No other method's gene r exceeds 0.38 at any seed. The program is real in the build; whether it clears 0.30 over the control depends on the seed of CLAMPfull's fit.
+    - *No new survivors:* no candidate fails at seed 123 and passes at another seed.
+    - *CLAMP's place (F1 wording):*
+      - OneK1K: "top group" at every seed. CLAMPfull is 0.01–0.05 behind flashier and CLAMPbase 0.04–0.10 behind.
+      - Perez2022 cells build: "competitive" at every seed. CoGAPS leads by 0.10–0.21; F1 found the same on the export.
+      - Lung: "top group" at seeds 123 and 456; seed 789 has no survivor.
+    - *Donor matched r (fixed null95):* ISG stays above its null at every seed for CLAMPfull and CLAMPbase: OneK1K 0.92–0.97, Perez2022 0.82–0.96.
+    - *Surprise:* the 2.4 CoGAPS ISG gap on OneK1K (0.15) was seed 123 alone; CoGAPS reaches 0.53 and 0.58 at seeds 456 and 789. CLAMPfull at seed 789 on the lung is the mirror case. Single-seed method rankings on real data are fragile, for CoGAPS and CLAMPfull alike.
+    - *Reading:* ISG is the robust real-data result: two datasets, three seeds, with CLAMP in the top group (OneK1K) or competitive (Perez2022). The lung cell-cycle programs do not meet the rule at every seed, so they stay out of the main message as robust. CLAMPbase's steady recovery of them can be reported as a secondary observation.
 
 ### Phase 3: Merge into `main` (Marc reviews)
 
@@ -544,3 +573,5 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-14: **2.4b planned** (planning only, read-only checks). Dataset Lung_Sikkema2023 (no export gap), cNMF on 1,000 cells per donor (D15; Milton), and a new survival rule, best method vs best method (2.4b *Decision rule*).
 - 2026-12-14: 2.4b steps 0–4 run (2.4b *Progress*): the lung build has no cells gap (100 of 100 donors exact), each donor is in one dataset, the subsample has 97,457 cells (a donor-ID parsing bug fixed), and the pilot ran at 1.5 GB per worker. Overnight chain started 21:10 (16 cNMF workers, watcher on).
 - 2026-12-15: 2.4b chain done (02:26, no failures; cNMF 4 h 42 m). 65 of 95 lung programs are candidates (`spec` weak here). Survival rule: 3 of 65 survive, two cell-cycle programs (G2M at K 8/9, E2F at K 20; margin 0.30–0.33). CLAMPfull is first on both, CLAMPbase within 0.07 (2.4b *Result*, corrected after /code-review). Milton (2026-12-15): 3 seeds on every real dataset first (2.4c), after /commit → /simplify → /code-review.
+- 2026-12-15: 2.4c started (scratch `step-2-4c-seeds`). The null95 fix is checked on a toy, and the donor level is rescored from the existing fits (r unchanged; the lung nulls rise from 0.19 to 0.31 median, and CLAMPfull and CLAMPbase stay above them on G2M and E2F). Seed 123 through the new chain is byte-identical. The seeds 456 / 789 chain started 21:35 (2.4c *Progress*).
+- 2026-12-16: 2.4c chain done (05:54, no failures). Results by the rule fixed before running: ISG survives at all 3 seeds in OneK1K (margin 0.58–0.63) and Perez2022 (0.55–0.58). The lung G2M passes at 2 of 3 seeds and E2F at 1 of 3, so both are seed-dependent: CLAMPfull's build r falls to 0.43–0.45 at seed 789, while CLAMPbase stays at 0.47–0.51. CoGAPS's OneK1K ISG gap was seed 123 alone (0.53–0.58 at the other seeds). Waiting on Milton.
