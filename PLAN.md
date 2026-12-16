@@ -20,8 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 2.4b (Lung_Sikkema2023; scratch branch `step-2-4b-lung`): run done (2.4b *Result*: one cell-cycle program survives, recovered only by CLAMPbase/CLAMPfull, margin at the cutoff). 2.4b stays open until its seeds (2.4c). Next: /commit → /simplify → /code-review (agreed, Milton 2026-12-15), then 2.4c (3 seeds; lung first). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
-- **2.4:** OneK1K done (verdict and numbers in 2.4 *Result*); scratch `step-2-4-onek1k` merged into scratch `main` (`a66cead`).
+- **Next:** 2.4b's /code-review (scratch branch `step-2-4b-lung`; order agreed, Milton 2026-12-15), then 2.4c (3 seeds; lung first; result in 2.4b *Result*). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -287,7 +286,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - *Decision rule (fixed 2026-12-12, before running):* a candidate *survives* if, for at least one method, gene r (all scored genes) in the cells build minus gene r in the shuffled control is ≥ 0.30. *Kill (b):* no candidate survives. Margin set on 2.0's numbers (cells build vs the 2.0a control, best method per candidate): ISG 0.60 / 0.64 (K 20 / 30), then #19 and K 20 #4 0.24 and the rest ≤ 0.17. At 0.20 the rule would have passed #4 and #19, which 2.0 read as composition and partly composition, so it was raised to 0.30 (Milton). Reported without a rule: donor matched r vs the control and null95; export gene r. CLAMP's place uses F1's wording: "top group" if CLAMPbase and CLAMPfull are each within 0.10 of the best method on every surviving candidate; otherwise "competitive", with the gaps named.
   - *Result (2026-12-14), rule as written: kill (b) not met, 10 of 24 survive.* Choices (Milton, 2026-12-14): the control refit at the cells build's K 114 (`onek1k/shuffled_k114`; the K 62 control scored too, reported only), and `spec` on the 31 l2 types as fixed (24 candidates). Scores in `onek1k/score/{export,cells,shuffled_k114,shuffled_k62}` (`code/run_onek1k_score.sh`); gene-shuffled null max 0.11. The export's pseudobulk has 22 cell types and the cells builds 31 (the CELLxGENE cells include Doublet, Eryth, Platelet and others, D14), so export and cells differ in cells and in the donor partial r's covariates.
     - **ISG (K 20 #16, K 30 #16): survives on 6 of 10 methods.** K 20 #16 (K 30 #16 within 0.04), gene r cells / control / export: flashier 0.75 / 0.11 / 0.73, CLAMPfull 0.74 / 0.10 / 0.71, CLAMPbase 0.70 / 0.11 / 0.69, PLIER 0.70; donor matched r 0.96 / 0.08 / 0.93. CLAMPfull's ISG LV's top term: "Negative Regulation of Viral Genome Replication" (cells), "Negative Regulation of Viral Process" (export). Surprise: CoGAPS, best on Perez2022 (0.71), gets 0.15 here (export 0.30); not investigated.
-    - **NK cytotoxic programs (7: K 5 #1, 7 #1, 8 #2, 9 #2, 10 #2, 20 #4, 30 #4) survive only through GSS** (cells 0.40–0.55, control ≤ 0.02; plus PCA on K 5 #1 and K 7 #1). CLAMPbase, CLAMPfull, PLIER, NMF, ICA and CoGAPS recover them as well or better from the shuffled cells (control best 0.57–0.77 vs cells 0.49–0.71); PCA, GSS, flashier and partly MOFA-FLEX (margin ≤ 0.29) lose them in the control. Reading: a cell-type (composition) program; methods that lose NK in the control so the "at least one method" rule lets fragile methods pass it. Not changed post hoc; reported as a weakness of the rule.
+    - **NK cytotoxic programs (7: K 5 #1, 7 #1, 8 #2, 9 #2, 10 #2, 20 #4, 30 #4) survive only through GSS** (cells 0.40–0.55, control ≤ 0.02; plus PCA on K 5 #1 and K 7 #1). CLAMPbase, CLAMPfull, PLIER, NMF, ICA and CoGAPS recover them as well or better from the shuffled cells (control best 0.57–0.77 vs cells 0.49–0.71); PCA, GSS, flashier and partly MOFA-FLEX (margin ≤ 0.29) lose them in the control. Reading: a cell-type (composition) program; methods that lose NK in the control so the "at least one method" rule lets fragile methods pass it. Not changed post hoc; reported as a weakness of the rule (replaced from 2.4b on by the best-vs-best rule, 2.4b *Decision rule*, which keeps only ISG here).
     - **K 30 #7 (ACTG1, TMSB4X, ACTB, MT1E): survives on GSS only** (0.40 vs 0.09); CLAMPbase 0.45 vs 0.19 (margin 0.26). Donor matched r 0.72 / 0.07. Database label (step 5): GO actin filament organization; CLAMPfull's best LV has no term at FDR < 0.05 (nor has the NK programs' LV10).
     - Gone at K 114 that passed at K 62: proliferation (K 5 #4; flashier cells 0.72, control 0.33 at K 62, 0.79 at K 114), so the control's K mattered.
     - CLAMP's place (F1 wording): "competitive": within 0.10 of the best on ISG (gaps ≤ 0.05) and K 30 #7, but 0.11–0.26 behind ICA on the NK programs.
@@ -298,14 +297,11 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - *Inputs (read-only checks, 2026-12-14):*
     - **Cells:** the manuscript's CELLxGENE h5ad (5.9 GB; sha in `pseudobulk_inputs.json` `Lung_Sikkema2023_raw`). It is not local and not in other worktrees.
     - **Cohort:** 100 donors (≥ 400 cells each, median 3,606; 583,392 cells), 11 `ann_level_2` types. `raw_cell_type_col` is `ann_level_3`.
-    - **No export gap:** `pseudobulk.yaml` has no `prepared_source` for this dataset, so the manuscript pseudobulk is built from the same cells that cNMF reads (unlike D12, D14). The pipeline build is therefore also the cells build; no separate matched build is needed.
+    - **No export gap:** `pseudobulk.yaml` has no `prepared_source` for this dataset, so the manuscript pseudobulk is built from the same cells that cNMF reads; no separate cells build (D15).
     - **Fit cost** (`runtime_long.csv`, seed 123): 17,145 genes x 100 donors; MOFA-FLEX 86 min, CLAMPfull 4 min, CoGAPS 6 min, the rest < 3 min.
     - **HLCA core** (Sikkema 2023 Methods, PMC10287567): 14 datasets (11 studies), 107 individuals, 166 samples. Healthy only. Protocols include 10x 3' v2/v3, 5', Seq-Well and one nuclei dataset. The integration batch is the dataset: "using datasets as the batch variable to enable the conservation of interindividual variation".
-    - **Marker sets:** Azimuth "Lung V2 (HLCA)" (147 sets; built from the same atlas, so labels only) and CellMarker `tissue_class` Lung (143 normal types). `label_programs.py` hard-codes PBMC / Blood.
-  - *Code:* the `--dataset` scripts. New code is limited to two changes, with OneK1K defaults unchanged:
-    - a `--tissue` flag on `label_programs.py` (Azimuth prefix, CellMarker `tissue_class`);
-    - parameters (dataset, directory, cell-type and batch columns) on `run_onek1k.sh` and `run_onek1k_score.sh`.
-    *Check:* the OneK1K `labels.csv` rebuilds byte-identical, and `run_onek1k*.sh` with defaults give the same commands.
+    - **Marker sets:** Azimuth "Lung V2 (HLCA)" (147 sets; built from the same atlas, so labels only) and CellMarker `tissue_class` Lung (143 normal types).
+  - *Code:* the `--dataset` scripts, plus `label_programs.py --tissue` and env overrides on `run_onek1k*.sh`, OneK1K defaults unchanged (done; changes and checks in the scratch README, 2.4b).
   0. **Build the manuscript fits.** Snakemake dry-run first. Then `fetch_pseudobulk_input` (the rule checks the sha) → `cohort_manifest` → `build_pseudobulk` → `preprocess_pseudobulk` → the 8 fit rules (10 models, seed 123). *Check:* `norm.csv` is 17,145 x 100 (= `runtime_long.csv`); 10 non-empty B and Z files.
   1. **Read the paper's preprocessing** (PDF and supplement to `bib/Sikkema2023/`; ask Milton if PMC blocks the download). Confirm:
      - the QC (≥ 200 genes, size-factor filter, doublet clusters removed);
@@ -332,10 +328,9 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   8. **Score** the build and the control: gene r of each method's best LV per candidate on all scored genes (main) and on the top 2,000, against the gene-shuffled null; donor partial r of the gene-matched LV.
   9. **Report** (one screen), plus CLAMPfull's pathway labels for each surviving candidate's LV.
   - *Progress (2026-12-14):*
-    - **Step 0:** the Snakemake build took < 1 min after the download. `norm.csv` is 17,145 x 100 (= `runtime_long.csv`), and the pipeline's K is 18. Nine of 10 fits were done by 21:10; MOFA-FLEX was still running.
+    - **Step 0:** the Snakemake build took < 1 min after the download. `norm.csv` is 17,145 x 100 (= `runtime_long.csv`), and the pipeline's K is 18.
     - **Step 1** (`bib/Sikkema2023/`):
       - QC: cells with < 200 genes and abnormal SCRAN size factors removed; doublet clusters removed.
-      - Batch: "using datasets as the batch variable".
       - Covariates: "anatomical location is the biological variable explaining most of the variance between samples", and the dissociation protocol dominates for some types. So the report adds each candidate's donor-usage correlation with the donor's mean `anatomical_region_ccf_score` (reported only).
     - **Step 2:**
       - Cells per donor equal the cohort `nCells` for 100 of 100 donors, so there is no gap.
@@ -350,7 +345,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - *cNMF (step 4):* stability peaks at K 6 (0.96), 0.85 at K 20 and 0.75 at K 30; the K 20 consensus clusters are clean (13% of spectra filtered). Identity programs match their top cells' type (e.g. K 20: AT2, alveolar macrophages, multiciliated, mast, plasma cells, submucosal secretory).
     - *Candidates (step 6):* 65 of 95 programs. vis, `batch_share` and ribo_mito pass nearly all; `spec` < 0.5 passes 65, because identity programs spread over related `ann_level_3` types (e.g. K 20 AT2 0.41, basal 0.36). The candidate filter is weak in this tissue, so the control does the sorting.
     - *Control (step 7):* 100 samples, 17,013 genes, pipeline K 24; refit at the build's K 18.
-    - *Survival (step 8, rule above):* 3 of 65 survive, all the same cell-cycle program (K 8 #7, K 9 #7, K 20 #14; top genes BIRC5, MCM7, CDC20, PLK1; HALLMARK G2M / E2F). K 30 #18, the same program, misses at 0.28. Margins are at the cutoff (0.30–0.33). The 2.4 rule would pass 15 (the 4 cell-cycle programs plus identity programs such as K 5–9 #3).
+    - *Survival (step 8, rule below):* 3 of 65 survive, all the same cell-cycle program (K 8 #7, K 9 #7, K 20 #14; ORA, `labels.csv`: Hallmark G2M checkpoint, 46 genes, padj 3e-45, GO chromosome segregation at K 8; Hallmark E2F targets, 39 genes, padj 6e-36, GO DNA replication at K 20). K 30 #18, the same program, misses at 0.28. Margins are at the cutoff (0.30–0.33). The 2.4 rule would pass 15 (the 4 cell-cycle programs plus identity programs such as K 5–9 #3).
 
       | Gene r, all genes (K 20 #14) | CLAMPfull | CLAMPbase | best other |
       |---|---|---|---|
@@ -369,19 +364,13 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
       - OneK1K: only ISG survives (K 20 #16 0.63, K 30 #16 0.60); NK −0.08 to −0.05; K 30 #7 0.15.
       - Perez2022 (cells build vs `shuffled_v2`): only ISG survives (0.55, 0.59); #19 0.22, matching 2.0's "partly composition" reading.
     - Reported without a rule: per-method gene r and donor matched r on the survivors. CLAMP's place uses F1's wording, as 2.4.
-  - *Cost (scaled; the step 4 pilot restates it):*
-    - Download: minutes.
-    - Step 0: about 1.5 h (MOFA-FLEX-bound).
-    - `Preprocess`: about 5 min.
-    - cNMF on 97k cells: about 5 h at 16 workers or 6.5 h at 12 (2.0's 3 h 16 m for 62.7k cells, x 1.55). Memory about 1.5–2 GB per worker (2.4: 3.5 GB at 233k cells).
-    - Control build and fits: about 2 h, beside cNMF.
-    - Total: about 7 h wall, as one chained overnight job with a watcher (COLLAB_LOG 2026-12-08, 12-12), at most 30 cores. Disk about 10 GB.
-    - Ask Milton where he is working before step 0 and before the chain.
+  - *Cost (measured; estimated about 7 h and 10 GB):* step 0 about 1.5 h (MOFA-FLEX 88 min); chain 5 h 16 m wall at 16 cNMF workers (cNMF 4 h 42 m); 6 GB.
 - [ ] 2.4c **Three seeds on every real dataset** (Milton, 2026-12-15; after 2.4b's /commit → /simplify → /code-review, so the seeds run on reviewed code). Perez2022 has seeds 123, 456 and 789 on its export (F1); OneK1K and Lung_Sikkema2023 have seed 123 only.
   - *Experiment:* refit the 10 methods at seeds 456 and 789 (`code/fit_perez.sh <dir> <seed> <dataset>`) on each dataset's real build and on its matched-K shuffled control, since the control's fits depend on the seed too. Then rescore and rerun `survival.py` per seed. Perez2022: add whatever of its cells build and control lacks the two seeds.
   - *Report:* per survivor and method, the gene r and donor matched r range over the 3 seeds; whether each survivor passes the rule at every seed. A survivor that fails at any seed is reported as seed-dependent.
   - *Check:* 10 non-empty B and Z files per build and seed; seed 123 rescored from the existing fits reproduces `survival.txt`.
-  - *Cost:* lung about 3 h at ≤ 30 cores (MOFA-FLEX-bound, 4 fit sets). OneK1K is CoGAPS-bound (about 2.6–2.9 h per fit at K 114–130), so plan it separately with a pilot. Ask Milton where he is working first.
+  - *Code first:* a `SEED` override and seed-suffixed model and score dirs; the control refit moved into the build branch (scratch README 2.4b, "Not done").
+  - *Cost:* lung about 3 h at ≤ 30 cores (MOFA-FLEX-bound, 4 fit sets). OneK1K is CoGAPS-bound (2.4 *Cost*), so plan it separately with a pilot.
 
 ### Phase 3: Merge into `main` (Marc reviews)
 
@@ -546,6 +535,6 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-13: 2.4 chain done 14:07, all stages exit 0, no watcher alerts (steps 4–6 in 2.4 *Progress*). Kill (a) not met: 24 candidates, ISG among them. Two choices left to Milton: the control's K (62 vs the cells build's 114) and `spec`'s cell-type level.
 - 2026-12-14: 2.4 steps 7–9 (Milton: control refit at K 114, `spec` on the l2 types as fixed; `code/run_onek1k_score.sh`, refit 1.5 h). Kill (b) not met, 10 of 24 survive: ISG on 6 of 10 methods, 7 NK programs and K 30 #7 through GSS (plus PCA on two NK programs; 2.4 *Result*). Milton: close 2.4, then a second 2.4 dataset from a tissue other than blood, then 1.4.
 - 2026-12-14: 2.4 OneK1K closed: /simplify (candidates read from `labels.csv`, scripted matched-K control; rescoring byte-identical) and /code-review (fixed: an empty candidate list fell back to 2.0's, failed fits exited 0; PLAN overclaim on NK corrected). Scratch `step-2-4-onek1k` merged into scratch `main` (`a66cead`).
-- 2026-12-14: **2.4b planned** (planning only, read-only checks). Dataset Lung_Sikkema2023: its manuscript pseudobulk is built from the same CELLxGENE cells, so there is no export gap. cNMF on 1,000 cells per donor (D15; Milton). The survival rule is now best method in the build vs best method in the control (≥ 0.30). On the scores in hand it keeps only ISG in OneK1K and Perez2022.
+- 2026-12-14: **2.4b planned** (planning only, read-only checks). Dataset Lung_Sikkema2023 (no export gap), cNMF on 1,000 cells per donor (D15; Milton), and a new survival rule, best method vs best method (2.4b *Decision rule*).
 - 2026-12-14: 2.4b steps 0–4 run (2.4b *Progress*): the lung build has no cells gap (100 of 100 donors exact), each donor is in one dataset, the subsample has 97,457 cells (a donor-ID parsing bug fixed), and the pilot ran at 1.5 GB per worker. Overnight chain started 21:10 (16 cNMF workers, watcher on).
-- 2026-12-15: 2.4b chain done (02:26, no failures; cNMF 4 h 42 m). 65 of 95 lung programs are candidates (`spec` weak here). Survival rule: 3 of 65 survive, all one cell-cycle program (margin 0.30–0.33; K 30 copy 0.28). Only CLAMPfull and CLAMPbase recover it (gene r 0.55 / 0.48 vs ≤ 0.38; donor r 0.50 / 0.39 vs ≤ 0.38); CLAMPfull's LV is labeled mitotic spindle checkpoint. Waiting for Milton's read.
+- 2026-12-15: 2.4b chain done (02:26, no failures; cNMF 4 h 42 m). 65 of 95 lung programs are candidates (`spec` weak here). Survival rule: 3 of 65 survive, all one cell-cycle program (margin 0.30–0.33; K 30 copy 0.28). Only CLAMPfull and CLAMPbase recover it (numbers: 2.4b *Result*). Milton (2026-12-15): 3 seeds on every real dataset first (2.4c), after /commit → /simplify → /code-review.
