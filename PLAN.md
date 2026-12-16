@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 2.4b's /code-review (scratch branch `step-2-4b-lung`; order agreed, Milton 2026-12-15), then 2.4c (3 seeds; lung first; result in 2.4b *Result*). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** 2.4c (3 seeds; lung first; result in 2.4b *Result*), starting with the null95 fix and donor rescore (2.4c *Code first*; Milton 2026-12-15). 2.4b's /code-review is done and scratch `step-2-4b-lung` is merged. Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -341,23 +341,29 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - **Step 4 (`Preprocess`):** 3.5 min, 7.3 GB; 26,722 genes; Harmony converged after 3 iterations.
     - **Step 4 (pilot):** 4 replicates at K 30 took 4 min 48 s on 4 workers, about 1.5 GB per worker plus 4 GB for the main process.
     - **Chain:** `code/run_lung.sh 16` (steps 4–8 and `survival.py`) started 21:10, with `watch_chain.sh`. All stages exit 0: cNMF 4 h 42 m (ended 01:52); MOFA-FLEX in the step 0 fits and in the control took 88 min each; done 02:26. No overnight fixes. Output 6 GB.
-  - *Result (2026-12-15; `lung/survival.txt`, `lung/labels.csv`, `code/lung_report.py`):* **one program survives, cell cycle, and only CLAMP recovers it.**
+  - *Result (2026-12-15; `lung/survival.txt`, `lung/labels.csv`, `code/lung_report.py`; corrected after /code-review):* **two cell-cycle programs survive, and CLAMPfull is first on both.**
     - *cNMF (step 4):* stability peaks at K 6 (0.96), 0.85 at K 20 and 0.75 at K 30; the K 20 consensus clusters are clean (13% of spectra filtered). Identity programs match their top cells' type (e.g. K 20: AT2, alveolar macrophages, multiciliated, mast, plasma cells, submucosal secretory).
     - *Candidates (step 6):* 65 of 95 programs. vis, `batch_share` and ribo_mito pass nearly all; `spec` < 0.5 passes 65, because identity programs spread over related `ann_level_3` types (e.g. K 20 AT2 0.41, basal 0.36). The candidate filter is weak in this tissue, so the control does the sorting.
     - *Control (step 7):* 100 samples, 17,013 genes, pipeline K 24; refit at the build's K 18.
-    - *Survival (step 8, rule below):* 3 of 65 survive, all the same cell-cycle program (K 8 #7, K 9 #7, K 20 #14; ORA, `labels.csv`: Hallmark G2M checkpoint, 46 genes, padj 3e-45, GO chromosome segregation at K 8; Hallmark E2F targets, 39 genes, padj 6e-36, GO DNA replication at K 20). K 30 #18, the same program, misses at 0.28. Margins are at the cutoff (0.30–0.33). The 2.4 rule would pass 15 (the 4 cell-cycle programs plus identity programs such as K 5–9 #3).
+    - *Survival (step 8, rule below):* 3 of 65 survive, two different cell-cycle programs (ORA, `labels.csv`):
+      - **G2M** (K 8 #7, K 9 #7; Hallmark G2M checkpoint, 46 genes, padj 3e-45; GO chromosome segregation). Its K 30 copy (#19, spec 0.75) is not a candidate.
+      - **E2F / S phase** (K 20 #14; Hallmark E2F targets, 39 genes, padj 6e-36; GO DNA replication). Its K 30 copy (#18) misses at 0.28.
+      - The two differ in donors: usage r 0.16 between K 8 #7 and K 20 #14 (0.96 between K 20 #14 and K 30 #18); gene spectra r 0.75.
+      - Margins are at the cutoff (0.30–0.33). The 2.4 rule would pass 15 (the 4 cell-cycle programs plus the AT2 identity program at several K, whose best control r equals its best build r, 0.77).
 
-      | Gene r, all genes (K 20 #14) | CLAMPfull | CLAMPbase | best other |
+      | Gene r, all genes | CLAMPfull | CLAMPbase | best other |
       |---|---|---|---|
-      | Build | 0.55 | 0.48 | 0.38 (PLIER) |
-      | Control at K 18 | 0.19 | 0.23 | 0.25 (NMF, PLIER) |
-      | Donor matched r, build (null95 0.22) | 0.50 | 0.39 | 0.38 (CoGAPS) |
-      | Donor matched r, control | 0.14 | 0.08 | ≤ 0.19 |
+      | G2M (K 8 #7), build | 0.56 | 0.49 | 0.34 (PLIER) |
+      | G2M, control at K 18 | 0.20 | 0.22 | 0.23 (MOFA-FLEX) |
+      | E2F (K 20 #14), build | 0.55 | 0.48 | 0.38 (PLIER) |
+      | E2F, control at K 18 | 0.19 | 0.23 | 0.25 (NMF) |
 
-      Over the four cell-cycle programs: CLAMPfull donor r 0.50–0.54, CLAMPbase 0.39–0.50, every other method ≤ 0.40. On the top 2,000 genes the margins shrink (CLAMPfull 0.41–0.56 vs the best control 0.29–0.40).
-    - *CLAMPfull's label:* all four programs map to one LV (LV15) with 5 GO terms at FDR < 0.05, led by "Mitotic Spindle Checkpoint Signaling" (AUC 0.92, FDR 0.003).
-    - *Composition and location (reported only):* donor usage vs the donors' share of proliferating cell types r 0.04–0.17, so it is not a proliferating-type count. Vs mean anatomical location r 0.22 (K 8/9) and −0.48 (K 20/30); over all 65 candidates the median |r| is 0.53 (max 0.95), so location drives most candidates, as the paper says.
-    - *Reading:* the lung's donor-varying activity program is proliferation, not interferon; it passes the rule just at the cutoff, and only the two CLAMP fits recover both its genes and its donor pattern. Kill (b) is not met. Whether this is CLAMP-specific or a feature of 100 donors at K 18 needs Milton's view before it enters the main message.
+      - Per-method margins (2.4's rule): only CLAMPfull clears 0.30 on its own (0.36 on all three); CLAMPbase is next (0.25–0.28); PLIER 0.13. F1 wording: CLAMPfull first and CLAMPbase within 0.10 (gap 0.07), so both CLAMP fits are in the top group; every other method is ≥ 0.17 behind.
+      - Donor matched r, build (partial on 60 cell-type proportions): G2M CLAMPfull 0.53, CLAMPbase 0.49, others ≤ 0.27; E2F CLAMPfull 0.50, CLAMPbase 0.39, CoGAPS 0.38, MOFA-FLEX 0.36, PLIER 0.31. Control: ≤ 0.24. **The reported null95 (0.22) is too low:** `onek1k_bulk.py`'s `null95` permutes the already residualized target, so with 60 covariates on 100 donors it understates the null (simulation: 0.19 vs a true 0.29; re-residualizing each permutation gives 0.30). Fix and rescore first in 2.4c (Milton, 2026-12-15).
+      - On the top 2,000 genes the margins shrink (CLAMPfull 0.41–0.56 vs the best control 0.29–0.40).
+    - *CLAMPfull's label:* both programs map to one LV (LV15) with 5 GO terms at FDR < 0.05, led by "Mitotic Spindle Checkpoint Signaling" (AUC 0.92, FDR 0.003).
+    - *Composition and location (reported only):* donor usage vs the donors' share of proliferating cell types r 0.17 (G2M) and 0.04 (E2F). Vs mean anatomical location r 0.22 (G2M) and −0.48 (E2F); over all 65 candidates the median |r| is 0.53 (max 0.95), so location drives most candidates, as the paper says.
+    - *Reading:* the lung's donor-varying activity programs are two cell-cycle phases, not interferon; both pass the rule just at the cutoff. CLAMPfull is the only method that passes on its own margin and has the highest donor r; CLAMPbase is close behind. Kill (b) is not met. Seeds (2.4c) and the null95 fix come before this enters the main message.
   - *Decision rule (fixed 2026-12-14, before running; changed from 2.4):* a candidate *survives* if the best method's gene r (all scored genes) in the build minus the best method's gene r in the shuffled control is ≥ 0.30. *Kill (b):* no candidate survives.
     - *Why:* 2.4's rule ("one method's own margin ≥ 0.30") let a method that loses a composition program in the control pass that program (the NK programs, 2.4 *Result*). The 2.4 rule is reported beside the new one.
     - *Checked on the scores in hand* (post hoc for those datasets):
@@ -369,7 +375,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - *Experiment:* refit the 10 methods at seeds 456 and 789 (`code/fit_perez.sh <dir> <seed> <dataset>`) on each dataset's real build and on its matched-K shuffled control, since the control's fits depend on the seed too. Then rescore and rerun `survival.py` per seed. Perez2022: add whatever of its cells build and control lacks the two seeds.
   - *Report:* per survivor and method, the gene r and donor matched r range over the 3 seeds; whether each survivor passes the rule at every seed. A survivor that fails at any seed is reported as seed-dependent.
   - *Check:* 10 non-empty B and Z files per build and seed; seed 123 rescored from the existing fits reproduces `survival.txt`.
-  - *Code first:* a `SEED` override and seed-suffixed model and score dirs; the control refit moved into the build branch (scratch README 2.4b, "Not done").
+  - *Code first:* (1) `onek1k_bulk.py` `null95` re-residualizes each permuted target (2.4b *Result*); check it on a toy with many covariates (null95 near the true 95th percentile), then rescore the donor columns of the lung, OneK1K and Perez2022 from the existing fits (minutes; gene r unchanged) and report which donor r change side of the null. (2) A `SEED` override and seed-suffixed model and score dirs; the control refit moved into the build branch (scratch README 2.4b, "Not done").
   - *Cost:* lung about 3 h at ≤ 30 cores (MOFA-FLEX-bound, 4 fit sets). OneK1K is CoGAPS-bound (2.4 *Cost*), so plan it separately with a pilot.
 
 ### Phase 3: Merge into `main` (Marc reviews)
@@ -537,4 +543,4 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-14: 2.4 OneK1K closed: /simplify (candidates read from `labels.csv`, scripted matched-K control; rescoring byte-identical) and /code-review (fixed: an empty candidate list fell back to 2.0's, failed fits exited 0; PLAN overclaim on NK corrected). Scratch `step-2-4-onek1k` merged into scratch `main` (`a66cead`).
 - 2026-12-14: **2.4b planned** (planning only, read-only checks). Dataset Lung_Sikkema2023 (no export gap), cNMF on 1,000 cells per donor (D15; Milton), and a new survival rule, best method vs best method (2.4b *Decision rule*).
 - 2026-12-14: 2.4b steps 0–4 run (2.4b *Progress*): the lung build has no cells gap (100 of 100 donors exact), each donor is in one dataset, the subsample has 97,457 cells (a donor-ID parsing bug fixed), and the pilot ran at 1.5 GB per worker. Overnight chain started 21:10 (16 cNMF workers, watcher on).
-- 2026-12-15: 2.4b chain done (02:26, no failures; cNMF 4 h 42 m). 65 of 95 lung programs are candidates (`spec` weak here). Survival rule: 3 of 65 survive, all one cell-cycle program (margin 0.30–0.33; K 30 copy 0.28). Only CLAMPfull and CLAMPbase recover it (numbers: 2.4b *Result*). Milton (2026-12-15): 3 seeds on every real dataset first (2.4c), after /commit → /simplify → /code-review.
+- 2026-12-15: 2.4b chain done (02:26, no failures; cNMF 4 h 42 m). 65 of 95 lung programs are candidates (`spec` weak here). Survival rule: 3 of 65 survive, two cell-cycle programs (G2M at K 8/9, E2F at K 20; margin 0.30–0.33). CLAMPfull is first on both, CLAMPbase within 0.07 (2.4b *Result*, corrected after /code-review). Milton (2026-12-15): 3 seeds on every real dataset first (2.4c), after /commit → /simplify → /code-review.
