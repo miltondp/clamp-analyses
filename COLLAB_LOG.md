@@ -168,3 +168,13 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: Claude launched the 2.4 overnight chain (cNMF + two builds, overnight) and reported; a failure at night would have gone unnoticed until morning.
 - Feedback: "what happens if the jobs stop for an error in the middle of the night? ... shouldn't you be monitoring or checking the jobs? ... if there is an error, you could diagnose in the middle of the night and probably make some adjustments".
 - Lesson: with every unattended run, start a watcher (waiting on PIDs and log lines, never `pgrep -f` of its own text) that re-invokes Claude on a failed stage, a traceback, low memory, a dead chain or completion. Overnight, fix only infrastructure or glue-code failures (memory, paths, flags) and rerun the failed stage with the same scientific settings; anything that would change a result waits for Milton. Log every action in the run log and PLAN.md. On completion, run the read-only checks and leave the report ready.
+
+## 2026-12-15: one name per concept
+- Context: the 2.4b report said "cell-type programs" for what PLAN.md calls identity programs.
+- Feedback: "we should always use the same vocabulary for the same concepts".
+- Lesson: use PLAN.md's terms (identity program, activity program, candidate, survivor, shuffled-cells control) in reports and docs; never a synonym for one of them. When a new concept needs a name, define it once and keep it.
+
+## 2026-12-15: describe a gene set from an enrichment test, not from memory
+- Context: the 2.4b report called a program's top genes "classic cell-division genes" from memory, though `label_programs.py`'s ORA results were at hand.
+- Feedback: "if you want to understand a gene set, you run a gene set enrichment analysis, not from your memory".
+- Lesson: describe a program or LV only by enrichment results (term, overlap, adjusted p, from `label_programs.py` or the fit's own `summary.csv`), with term names read from the gene set file; name genes only as "top genes", without a functional label.
