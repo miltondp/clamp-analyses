@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 2.4d (lung at 10 seeds; Milton starts it; new scratch branch `step-2-4d-lung-seeds` from scratch `main`). 2.4c is closed and merged (scratch `fdfad57`). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** 2.4d (lung at 10 seeds): code ready on scratch branch `step-2-4d-lung-seeds`, run to launch tonight (2026-12-16) when Milton leaves (2.4d *Progress*). 2.4c is closed and merged (scratch `fdfad57`). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -417,7 +417,11 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
   - *Figure (proposal):* each survivor's margin per seed (dots) with a line at 0.30: blood ISG (3 seeds, 2.4c) beside lung G2M and E2F (10 seeds).
   - *Code:* `run_seeds.sh` gets a start delay between fit sets (env, default 0). Each lung set opens with CoGAPS (about 7 worker processes for 12 min), and the delay keeps only one CoGAPS running at a time. At most about 6 sets run at once (MOFA-FLEX about 84 min, about 1.2 cores and 5.5 GB per fit). *Check:* a dry listing of the planned sets and start times; seed 123 through the changed script is still byte-identical.
   - *Check:* 10 non-empty Z and B files per new seed dir; survival at seeds 123, 456 and 789 is unchanged in the 10-seed summary.
-  - *Cost:* 14 fit sets, about 4.5–5.5 h unattended with the watcher at load ≤ 30, peak about 35 GB, and about 4.5 GB of disk. Ask Milton where he is working before starting.
+  - *Cost:* 14 fit sets, about 4.5–5.5 h unattended with the watcher at load ≤ 30, peak about 35 GB, and about 6.5 GB of disk (0.47 GB per set in 2.4c; first written as 4.5). Milton (2026-12-16): run it tonight, when he leaves.
+  - *Progress (2026-12-16):* code ready, run not started. Launch and watch commands: header of `code/run_lung10.sh` (one set every 14 min).
+    - `run_seeds.sh` also scores one seed at a time now: scoring 14 sets at once would have run 14 jobs with uncapped threads.
+    - Checks: with stub fits, the 14 sets start in order at the set spacing, the default keeps 2.4c's order, and a failed fit logs a nonzero exit. Seed 123 through the changed script leaves all 283 score and survival files byte-identical. The 3-seed summary keeps every number, and the figure shows the 2.4c margins.
+    - *Limit to state in the report:* seeds vary the fits only; donors, cNMF programs and the cell shuffle behind the control stay the same.
 
 ### Phase 3: Merge into `main` (Marc reviews)
 
