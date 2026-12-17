@@ -21,14 +21,14 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 4 is closed as a source of the paper's application; what remains before submission is writing. Phase 1's 1.3 and 1.4 Stage A are done; Phase 2's 2.0, 2.1, 2.4, 2.4b-d are done.
-- **The paper's application** (heading 5 of `clamp-manuscript/.claude/paper-plan.md`): module-trait genetic associations plus one worked disease, decided 2026-12-17. 4.1 is closed and lives in `PLAN-4.1-drug-disease-closed.md`; Claude's safeguards stop it from working on that topic, so it is not reopened here (COLLAB_LOG 2026-12-17).
+- **The paper's application:** decided 2026-12-17; see `paper-plan.md`, heading 5. 4.1 is closed, its record is in `PLAN-4.1-drug-disease-closed.md`, and it is not reopened here (COLLAB_LOG 2026-12-17).
 - **Next:**
   1. **Fig. 2a seed check.** Score cell-type proportions on fits we already have (lung 10 seeds, Perez2022 3 seeds) and see whether the Fig. 2a ranking moves; fetch Marc's other seeds only if it does. Serves heading 2 and the "latent factors are arbitrary" objection.
   2. **Heading 3** (the single-cell result): figure title first, then the main figure, the supplementary figures, the Results subsection and the Methods text (from Deviations). Evidence and the exact numbers: `paper-plan.md`, "Heading 3".
 - **Done 2026-12-17:** the replan's doc changes - the task gate and planning section in `clamp-manuscript/.claude/writing-rules.md`, "Manuscript first" in this worktree's `CLAUDE.md`, three `COLLAB_LOG.md` entries, and `paper-plan.md`'s heading 5, open decision 2 and Dropped list.
 - **Not running any more** (2026-12-17 replan): 1.4 Stage B, 1.4b, 1.5, 2.2, 2.3. See "Status" and the Log entry.
-- **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in. Proposed internal dates, to confirm with Marc and Maria: application decided 2026-12-22, no new analyses after 2026-12-23, full draft 2026-12-31.
-- **Blocked on:** nothing. Uncommitted and unpushed: in this worktree `PLAN.md`, `PLAN-4.1-drug-disease-closed.md` (new), `CLAUDE.md`, `COLLAB_LOG.md`; in scratch (`step-4-1-drug-top-hits`, last commit `e1959ba`) two patched scripts; in `clamp-manuscript` (shared with Marc and Maria, Milton decides whether it is committed there) `.claude/paper-plan.md` and `.claude/writing-rules.md`.
+- **Deadline:** the submission window and the internal dates live in `paper-plan.md`, "Open decisions" 3. What is done by then goes in.
+- **Blocked on:** nothing. Committed, not pushed: root `sc-programs` through the /simplify fixes, scratch `step-4-1-drug-top-hits` (unmerged until 4.1's workflow is finished). `clamp-manuscript`'s `.claude/paper-plan.md` and `.claude/writing-rules.md` are uncommitted there on purpose: that repo is shared with Marc and Maria, and Milton decides whether they go in.
 
 Before acting:
 1. Read the last Log entries, then "How we work".
@@ -502,11 +502,9 @@ Idea: what goes into the manuscript leaves the scratch repo and enters the pipel
 
 ### Phase 4: Biological application
 
-Idea (Milton, 2026-12-11): the paper lacks an exciting biological application. Two candidates, each designed in small stages; designs to agree. Moves to its own worktree from `main` when 4.1 Stage A starts, leaving a one-line pointer here (Milton, 2026-12-11): different data, rules and figures from the single-cell work that Phase 3 merges.
+Idea (Milton, 2026-12-11): the paper lacks an exciting biological application. Both candidates below have been answered on paper rather than built here, so no separate Phase 4 worktree was created. What the paper does for its application is `paper-plan.md`, heading 5.
 
-- *Worktree setup:* scratch code in a nested local git repo at the new worktree's root (`scratch/`, ignored by the root repo; tracks `code/` and `README.md`; outputs in `scratch/out/<step>/`); otherwise this plan's Step workflow.
-
-- [x] 4.1 **Drug-disease prediction at the top hits** - **closed 2026-12-17, moved out of this file.** Record, numbers and decision: `PLAN-4.1-drug-disease-closed.md`. Outcome: no module arm beats single genes and the gene-label-shuffled controls match the real models, so the paper's application falls back to module-trait genetic associations plus one worked disease. Not reopened before submission.
+- [x] 4.1 **Drug-disease prediction at the top hits** - closed 2026-12-17; it answered its question and lost. Record, numbers and decision: `PLAN-4.1-drug-disease-closed.md`.
 - [ ] 4.2 **CRISPR lipid screen** (Milton, 2026-12-11; to discuss). The HepG2 CRISPR-Cas9 lipid screen from the PhenoPLIER paper: there one LV captured the screen genes and was associated with lipid-related tissues, traits and pathways, while two screen genes (DGAT2, ACACA) had no individual TWAS association but sat at the top of the module. Question: does a CLAMP ARCHS4 module do the same or better? The repo already has a version built on consensus metaLVs (`workflow/rules/archs4_crispercas.smk`, `archs4.yaml` `crispercas`, an earlier Fig. 5) that PR #16 leaves out ("no CRISPR"); ask why before reusing it.
 
 ### Later / future ideas
