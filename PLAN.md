@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** finish 2.4d's end-of-step order (ticked 2026-12-16; scratch `step-2-4d-lung-seeds` not merged yet). 2.4c is closed and merged (scratch `fdfad57`). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** finish 2.4d's end-of-step order (ticked 2026-12-16; scratch `step-2-4d-lung-seeds` not merged yet). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -363,7 +363,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
       - On the top 2,000 genes the margins shrink (CLAMPfull 0.41–0.56 vs the best control 0.29–0.40).
     - *CLAMPfull's label:* both programs map to one LV (LV15) with 5 GO terms at FDR < 0.05, led by "Mitotic Spindle Checkpoint Signaling" (AUC 0.92, FDR 0.003).
     - *Composition and location (reported only):* donor usage vs the donors' share of proliferating cell types r 0.17 (G2M) and 0.04 (E2F). Vs mean anatomical location r 0.22 (G2M) and −0.48 (E2F); over all 65 candidates the median |r| is 0.53 (max 0.95), so location drives most candidates, as the paper says.
-    - *Reading:* the lung's donor-varying activity programs are two cell-cycle phases, not interferon; both pass the rule just at the cutoff. CLAMPfull is the only method that passes on its own margin and has the highest donor r; CLAMPbase is close behind. Kill (b) is not met. → 2.4c: seed-dependent (G2M 2 of 3 seeds, E2F 1 of 3), a secondary result (Milton).
+    - *Reading:* the lung's donor-varying activity programs are two cell-cycle phases, not interferon; both pass the rule just at the cutoff. CLAMPfull is the only method that passes on its own margin and has the highest donor r; CLAMPbase is close behind. Kill (b) is not met. → 2.4c and 2.4d: seed-dependent (G2M passes at 6 of 10 seeds, E2F at 3 of 10), a secondary result (Milton).
   - *Decision rule (fixed 2026-12-14, before running; changed from 2.4):* a candidate *survives* if the best method's gene r (all scored genes) in the build minus the best method's gene r in the shuffled control is ≥ 0.30. *Kill (b):* no candidate survives.
     - *Why:* 2.4's rule ("one method's own margin ≥ 0.30") let a method that loses a composition program in the control pass that program (the NK programs, 2.4 *Result*). The 2.4 rule is reported beside the new one.
     - *Checked on the scores in hand* (post hoc for those datasets):
@@ -395,7 +395,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     | OneK1K ISG (K 20 #16; K 30 #16 within 0.03) | 0.63 / 0.58 / 0.62 | 3 of 3 | flashier 0.75 at every seed |
     | Perez2022 ISG (K 20 #11; K 30 #15 within 0.04) | 0.55 / 0.58 / 0.56 | 3 of 3 | CoGAPS 0.73–0.76 |
 
-    - *Lung:* the control's best gene r is stable at 0.23–0.26. What moves is CLAMPfull's build r: G2M 0.56 / 0.58 / 0.43, E2F 0.55 / 0.53 / 0.45. At seed 789 its gene-matched LV also loses the donor signal (donor matched r 0.15 and 0.23, below the null 0.29–0.30, against 0.47–0.53 at the other seeds). CLAMPbase is steady: gene r 0.47–0.51 and donor r 0.49–0.53 (G2M) and 0.39–0.44 (E2F), above the null (0.33–0.35) at every seed. No other method's gene r exceeds 0.38 at any seed. The program is real in the build; whether it clears 0.30 over the control depends on the seed of CLAMPfull's fit.
+    - *Lung:* the control's best gene r is stable at 0.23–0.26. What moves is CLAMPfull's build r: G2M 0.56 / 0.58 / 0.43, E2F 0.55 / 0.53 / 0.45. At seed 789 its gene-matched LV also loses the donor signal (donor matched r 0.15 and 0.23, below the null 0.29–0.30, against 0.47–0.53 at the other seeds). CLAMPbase is steady: gene r 0.47–0.51 and donor r 0.49–0.53 (G2M) and 0.39–0.44 (E2F), above the null (0.33–0.35) at every seed. No other method's gene r exceeds 0.38 at any seed. The program is real in the build; whether it clears 0.30 over the control depends on the seed of CLAMPfull's fit. → 2.4d (10 seeds): the G2M control also moves (0.22–0.29), and most failures come from a margin near the cutoff, not from a CLAMPfull drop.
     - *No new survivors:* no candidate fails at seed 123 and passes at another seed.
     - *CLAMP's place (F1 wording):*
       - OneK1K: "top group" at every seed. CLAMPfull is 0.01–0.05 behind flashier and CLAMPbase 0.04–0.10 behind.
@@ -415,11 +415,11 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - the number of seeds where CLAMPfull's gene-matched LV falls below its donor null95;
     - the other methods' range.
   - *Figure (`code/seed_margin_fig.py`):* each survivor's margin per seed (dots) with a line at 0.30: blood ISG (3 seeds, 2.4c) beside lung G2M and E2F (10 seeds).
-  - *Code:* `code/run_lung10.sh` (launch and watch commands in its header). `run_seeds.sh` starts one fit set every 14 min (env `STAGGER`), so only one set at a time runs CoGAPS and about 6 sets overlap (sizes: Key facts, "Lung fit sets").
+  - *Code:* `code/run_lung10.sh` (launch and watch commands in its header). `run_seeds.sh` starts one fit set every 14 min (env `STAGGER`), so only one set at a time runs CoGAPS (sizes and overlap: Key facts, "Lung fit sets").
   - *Check:* 10 non-empty Z and B files per new seed dir; survival at seeds 123, 456 and 789 is unchanged in the 10-seed summary.
-  - *Cost (measured; estimated 4.6 h, load 20):* 5 h 5 min (scoring 9 min of it), peak about 27 cores, at least 47 GB of RAM free throughout, 6.4 GB of disk. Up to 10 sets overlapped, not 6, because MOFA-FLEX took up to 154 min (Key facts, "Lung fit sets").
+  - *Cost (measured; estimated 4.6 h, load 20):* 5 h 5 min (scoring 9 min of it), peak about 27 cores, at least 47 GB of RAM free throughout, 6.4 GB of disk. Up to 10 sets overlapped (6 planned; why: Key facts, "Lung fit sets").
   - *Progress (2026-12-16):* chain 14:33 to 19:38 (scratch `3101d2b`), every stage exit 0, no fixes. Checks pass: 10 non-empty Z and B files in each of the 14 new dirs; the 283 checksums of the 3-seed scores and survival files are unchanged; a separate recount from the 10 `survival_s*.csv` gives the same pass counts.
-    - Checks before the run: with stub fits, the 14 sets start in order at the set spacing, the default keeps 2.4c's order, and a failed fit logs a nonzero exit. Seed 123 through the changed script leaves all 283 score and survival files byte-identical. The 3-seed summary keeps every number, and the figure shows the 2.4c margins.
+    - Checks before the run, all passed: stub fits (set order and spacing, 2.4c's default order, nonzero exit logged on a failed fit); seed 123 through the changed script gives the same 283 files; the 3-seed summary and figure match 2.4c.
   - *Result (2026-12-16; `lung/seeds/summary_10seeds.txt`, `margins_10seeds.png`):* **CLAMPfull's drop at seed 789 is rare (1 of 10 seeds), but the lung margins still sit on the cutoff.**
 
     | Survivor | passes | margin, median (range) | CLAMPfull gene r | CLAMPbase gene r | other methods, gene r range |
@@ -429,8 +429,8 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
 
     - K 9 #7 (the same program as K 8 #7) passes at 5 of 10: at seed 404 the margins are 0.298 and 0.300. No other candidate passes at any seed.
     - *Donor matched r, median (range):* G2M CLAMPfull 0.51 (0.15–0.55), CLAMPbase 0.49 (0.48–0.53); E2F CLAMPfull 0.46 (0.23–0.52), CLAMPbase 0.40 (0.39–0.45). CLAMPfull's gene-matched LV falls below its null95 at 1 of 10 seeds (789) on both programs, CLAMPbase's at none.
-    - *Ranking:* CLAMPfull has the highest build gene r at 9 of 10 seeds, with CLAMPbase second; at 789 CLAMPbase is first. No other method exceeds 0.39 at any seed.
-    - *Why seeds fail:* 789 is the only failure from a CLAMPfull drop. In the other three G2M failures (101, 606, 707) CLAMPfull is at 0.50–0.54. The G2M control also moves: its best gene r is 0.22–0.29 (MOFA-FLEX at 9 of 10 seeds), so 707 fails at CLAMPfull 0.54. This corrects 2.4c's "the control is stable" (3 seeds). The E2F control is stable (0.25).
+    - *Ranking:* CLAMPfull has the highest build gene r at 9 of 10 seeds, with CLAMPbase second; at 789 CLAMPbase is first.
+    - *Why seeds fail:* 789 is the only failure from a CLAMPfull drop. In the other three G2M failures (101, 606, 707) CLAMPfull is at 0.50–0.54. The G2M control also moves: its best gene r is 0.22–0.29 (MOFA-FLEX at 9 of 10 seeds), so 707 fails at CLAMPfull 0.54. This corrects 2.4c, which read the control as stable from 3 seeds. The E2F control is stable (0.25).
     - *Reading:* CLAMP's recovery of both lung programs is steady across fits; what is seed-dependent is the pass, because the typical margin is about equal to the cutoff. The lung stays secondary. The seeds vary the fits only (Key facts).
 
 ### Phase 3: Merge into `main` (Marc reviews)
@@ -514,7 +514,7 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - **Why the activity program is the hard one:** only about 74 of its 1,000 genes are among cNMF's 2,000 over-dispersed genes (pilot). DE location 1.0 means a mean log2 fold change of 1.67 (median FC 2.83, 66% of DE genes with FC ≥ 2).
 - **Perez2022 (paper: `bib/Perez2022/`, supplement "Single-cell RNA-seq data preprocessing"):** 23 pools of 7–19 donors in 4 processing batches (= `Processing_Cohort`; batch 1 is ImmVar healthy only); Freemuxlet + Scrublet doublets removed, cells with 100–4,000 genes, platelets and RBCs removed → 1,263,676 cells (= the CELLxGENE file, 261 donors); ComBat on pool. In the CELLxGENE obs: `library_uuid` (88) are lanes of pools (grouping by donor set gives 24 pools, mostly 4 lanes each, each in one batch); counts in `raw.X`, symbols in `feature_name`; no `batch_cov`. cNMF's `Preprocess` needs `scikit-misc` and `harmonypy`, not in `clamp-analyses`: installed with `--no-deps` into the scratch `pylib/` (gitignored), added to `PYTHONPATH`.
 - **CoGAPS CPU use (2.4c):** `cogaps.R` runs `distributed = "genome-wide"` with nSets = genes/2500, so each fit runs about 6–7 worker processes (lung 7, OneK1K and Perez2022 6), not its 4 threads; `NT` does not cap it. Size parallel fit sets on that.
-- **Lung fit sets (2.4c):** a set (10 methods, one build, one seed) takes about 84 min with 4 sets at once, set by MOFA-FLEX (about 1.2 cores, 5.5 GB). MOFA-FLEX slows down as sets overlap: 65 min for the first set of 2.4d, up to 154 min with 8–10 sets running. CoGAPS runs in its first 10–13 min. Disk 0.47 GB.
+- **Lung fit sets (2.4c, 2.4d):** a set is 10 methods, one build, one seed. MOFA-FLEX sets its time (about 1.2 cores, 5.5 GB) and slows down as sets overlap: 65 min for the first set of 2.4d, about 84 min with 4 sets at once, up to 154 min with 8–10. Size a staggered run on the slow time, not the 4-set time. CoGAPS runs in the first 10–13 min. Disk 0.47 GB.
 - **What the seeds vary (2.4c, 2.4d):** the fits only. The donors, the cNMF programs and the cell shuffle behind the control stay the same, so "passes at every seed" says nothing about those.
 - Hardware: 32 cores, 125 GB RAM, RTX 4090 24 GB.
 
