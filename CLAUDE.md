@@ -64,9 +64,9 @@ python -m unittest tests.test_reference_inputs.ReferenceInputTests.test_download
 
 Before planning or starting any task, read
 `/home/miltondp/projects/clamp/clamp-manuscript/.claude/paper-plan.md` and answer the task gate in
-`writing-rules.md` (same folder). Open the plan with the heading it serves. If it serves none, say
-so and propose it for "After submission". Paper-level decisions (the message, the headings, the
-application, the dates) live only in `paper-plan.md`; analysis-level steps live in `PLAN.md`.
+`writing-rules.md` (same folder), which is the only home for the gate's questions. Paper-level
+decisions (the message, the headings, the application, the dates) live only in `paper-plan.md`;
+analysis-level steps live in `PLAN.md`.
 
 # How we work (trial; see COLLAB_LOG.md)
 
