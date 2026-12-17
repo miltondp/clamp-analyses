@@ -188,3 +188,8 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: for 10 lung seeds, Claude proposed refitting 9 methods and entering MOFA-FLEX at its 3-seed maximum, a stand-in of our own, to save about 4 h.
 - Feedback: "I'd run all the methods as we are doing for the other datasets (do not skip any of them since we can introduce bias)".
 - Lesson: in a rule that compares methods (best vs best, ranks), run every method at every setting; reduce cost through scheduling (staggering, fewer settings), never through a stand-in for a method's result.
+
+## 2026-12-16: a detached job writes its own PID (Claude's own lesson)
+- Context: 2.4d was launched with `setsid nohup bash ... & echo $! > chain.pid`; `setsid` forked, so the saved PID was already dead and a watcher on it would have reported a dead chain. Caught before the watcher started.
+- Feedback: self
+- Lesson: a chain script writes its own PID (`echo $$ > chain.pid`) as its first action; after launch, check that the PID is alive before starting the watcher.
