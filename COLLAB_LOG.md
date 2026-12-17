@@ -203,3 +203,8 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: Claude's 1.4 plan built its idea, kill condition and one rule around CLAMPbase, left out CoGAPS (first on Perez2022) and AUROC (which penalizes CLAMP), labelled results "recovered" with 2.4b's 0.30 margin, and kept a flat second activity program that bulk cannot see.
 - Feedback: "although we are proposing CLAMP and would love to see it outperform the rest, we really want to know which method is best? I don't want biased results"; what is the point of a flat second program when the question is whether methods capture two or three; he thought "recovered" was no longer used on the sims.
 - Lesson: frame every comparison as "which method is best, and where does the ranking change", with the same metrics and summaries for all methods; name any choice that favors CLAMP (an excluded method, a switched-off metric, a post hoc gene set) and undo it or show both. Don't bring back a cutoff Milton dropped (2026-12-08). Before adding a setting, check that its result could answer the question asked.
+
+## 2026-12-17: the headline must match every agreed measure (Claude's own lesson)
+- Context: the 1.4 Stage A report called Flashier "the best method overall" from medians and failure counts; /code-review showed CLAMPbase first by median rank on the top 2,000 genes (1 vs 2), a measure fixed in the plan and left out of the report.
+- Feedback: self (from /code-review)
+- Lesson: before naming a best method, read every measure and gene set agreed in the plan; if they disagree, say so in the first sentence, whichever method it helps.
