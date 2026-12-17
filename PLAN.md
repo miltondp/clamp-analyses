@@ -20,8 +20,8 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 
 ## Where to resume
 
-- **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 1.4 (harder simulated data; 2.1b sets its added donor-variation level), then 1.5 (if time). 2.2 and 2.3 are still open: compare them with 2.0 and 2.4c, then close them or list what is missing. 2.4 is closed, 2.4b–2.4d included (scratch `6b34297`). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Phase:** 1 (1.4, harder simulated data). Phase 2's 2.0, 2.1 and 2.4 are done.
+- **Next:** 1.4 Stage B (`run14.sh B`, about 11 h; baseline `1.5x`, no CoGAPS), then its report, then 1.5 (if time). 2.2 and 2.3 are still open: compare them with 2.0 and 2.4c, then close them or list what is missing. 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -233,7 +233,7 @@ Batch effects: neither scsim2 nor the CSI-GEP simulator models batches (checked 
 
     | Axis | Baseline | New settings (name) |
     |---|---|---|
-    | Donor variation (SD of donor prevalence) | `1.5x` or `2x` (decision 1) | `1.5x`: SD 0.225 (predicted SD / mean usage 0.67–0.70; ISG 0.56–0.76) |
+    | Donor variation (SD of donor prevalence) | `1.5x` (decision 1, Stage A) | `1.5x`: SD 0.225 (SD / mean usage 0.65–0.74; ISG 0.56–0.76) |
     | Donors | 200 | 100 (`d100`), 50 (`d50`) |
     | DE location, all programs | 1.0 | 0.75 (`de075`), 0.5 (`de05`), the cNMF paper's levels |
     | Activity genes | ≈ 1,000 (D6) | ≈ 625 (`g625`, probability 0.025), ≈ 250 (`g250`, 0.01) |
@@ -241,18 +241,18 @@ Batch effects: neither scsim2 nor the CSI-GEP simulator models batches (checked 
 
     - Activity programs 2 and 3 have their own cell types (5–8, 9–12), genes and donor prevalence, drawn independently at the baseline's mean and SD (D1). This replaces the flat second program, which bulk cannot see (Milton, 2026-12-16).
     - Controls: `flat` twins of `d50`, `de05`, `g250` and `a3` (3 sims each); the existing `flat` for the rest; the gene-shuffled null everywhere.
-    - Methods: the nine of 1.3b–c at the same settings, plus CoGAPS at `1.5x` (decision 2). CLAMPfull and PLIER wait for 1.5.
-    - K 15, 20, 30 (K 10 and 14 are below the program count of `a2` and `a3`). `a3` has 16 programs: compared at K 20 and 30 only, against its baseline at the same K. 1.3b is re-summarized at these K from its saved scores.
+    - Methods: the nine of 1.3b–c at the same settings, plus CoGAPS at `1.5x` only (decision 2, Stage A). CLAMPfull and PLIER wait for 1.5.
+    - K 15, 20, 30 (K 10 and 14 are below the program count of `a2` and `a3`). `a3` has 16 programs: fit and compared at K 20 and 30 only, against its baseline at the same K. 1.3b is re-summarized at these K from its saved scores.
     - References: cNMF on the cells (K = the true program count, 14–16) and `oracle_z`.
-  - *Comparison:* signed Pearson r (main) and AUROC (secondary; without it the comparison would favor CLAMP, whose sparsity it penalizes), on all kept genes and the top 2,000 side by side. Per setting: median (IQR), median rank over sims, paired difference to the best method on the same sims, next to `flat`, the null and cNMF. No cutoff on results. Identity programs in the same table. For `a2` / `a3`: r per program, and how many programs get their own LV.
+  - *Comparison:* signed Pearson r (main) and AUROC (secondary; without it the comparison would favor CLAMP, whose sparsity it penalizes), on all kept genes and the top 2,000 side by side. Per setting: median (IQR), median rank over sims, paired difference to the best method on the same sims, next to `flat`, the null and cNMF. Identity programs in the same table. For `a2` / `a3`: r per program, and how many programs get their own LV.
   - *Decisions (fixed 2026-12-16, before any fit).* Margin = a method's median r minus the best method's median r in `flat` (0.23 top 2,000, 0.13 all genes). The 0.30 of 2.4b is used only here, not as a label on results.
     1. Baseline of the other axes: `1.5x` if the best method's margin is ≥ 0.30 at its lower quartile on both gene sets, else `2x`. (Known data: `2x` passes, `1x` fails.)
     2. CoGAPS stays out of the other settings only if its margin at `1.5x` is < 0.30 on both gene sets. If it stays in (about 25 h more), Milton decides the schedule.
   - *Order:* code → pilot (`2x_r1` rebuilt must match 1.3b; timing) → Stage A (`1.5x`) → report and decisions → Stage B (8 settings and the `flat` twins, overnight) → report.
-  - *Cost (estimate):* pilot 30–45 min; Stage A 1 h 15 min plus 2–3.5 h for CoGAPS; Stage B about 11.5 h, up to 190 GB of disk.
-  - *Progress (2026-12-16):* code and pilot done (scratch README, Step 1.4; `m14/pilot/`). The changed chain reproduces 1.3b's `2x_r1` exactly (cells, all nine methods at K 15, cNMF, oracle, every score: difference 0), and `summary13.py`'s output is byte-identical. `summary14.py` returns a planted ranking and gives equal scores equal ranks. `d50` holds the first 50 of the 200 donors; `a3`'s three programs have donor prevalences with |r| ≤ 0.06. MOFA-FLEX throughput is about the same at 28 x 1, 14 x 2 and 7 x 4 (jobs x threads): 7 x 4 is used, so the cost estimate stands. One sim only: on 50 donors (K 30) Flashier keeps 1 LV. Stage A started 21:39 (`m14/run.log`).
-  - *Stage A result (2026-12-17, `1.5x`; `m14/summary14.txt`):* chain 21:39 to 02:27, every stage exit 0. Donor variation 0.65–0.74 (ISG 0.56–0.76). Activity r, top 2,000 / all genes: Flashier 0.89 / 0.59, CLAMPbase 0.89 / 0.57, ICA_paper 0.77 / 0.40, WGCNA 0.74 / 0.43, NMF 0.66 / 0.32, the rest lower; CoGAPS 0.18 / 0.07, at the `flat` level. AUROC ranks differ: ICA_paper (top 2,000) and WGCNA (all genes) first, CLAMPbase 6 and 7.5 of 10. Not killed.
-    - Failures the medians hide (top 2,000 genes): CLAMPbase misses the program at every K in rep 4 (0.11–0.49), is weak in rep 9 (0.55–0.67) and misses it at K 15 in reps 1 and 6; Flashier once (rep 7, K 15: r 0.00), ICA_paper once (rep 4, K 20), WGCNA in rep 1. At `1x` the fits split into hits and misses (ICA_paper 14 of 30 fits at r ≥ 0.5, MOFA-FLEX 12, Flashier 7, CLAMPbase 3), so read the dots there, not the median.
+  - *Cost (Stage B, scaled from Stage A):* about 11 h, 120 GB of disk.
+  - *Pilot (2026-12-16):* passed. The changed chain reproduces 1.3b's `2x_r1` exactly (checks and thread layout: scratch README, Step 1.4). One sim only: on 50 donors (K 30) Flashier keeps 1 LV.
+  - *Stage A result (2026-12-17, `1.5x`; `m14/summary14.txt`):* chain 21:39 to 02:27, every stage exit 0. Activity r, top 2,000 / all genes: Flashier 0.89 / 0.59, CLAMPbase 0.89 / 0.57, ICA_paper 0.77 / 0.40, WGCNA 0.74 / 0.43, NMF 0.66 / 0.32, the rest lower; CoGAPS 0.18 / 0.07, at the `flat` level. AUROC ranks differ: ICA_paper (top 2,000) and WGCNA (all genes) first, CLAMPbase 6 and 7.5 of 10. Not killed.
+    - Failures the medians hide (top 2,000 genes): CLAMPbase misses the program at every K in rep 4 (0.11–0.49), is weak in rep 9 (0.55–0.67) and misses it at K 15 in reps 1 and 6; Flashier once (rep 7, K 15: r 0.00), ICA_paper once (rep 4, K 20), WGCNA in rep 1. At `1x` the ICA_paper and Flashier fits split into a high group and one near `flat` (IQR 0.15–0.61 and 0.08–0.46; MOFA-FLEX_base 0.38–0.58, CLAMPbase 0.20–0.33), so read the dots there, not the median.
     - *Decisions, by the rules above:* (1) baseline `1.5x` (Flashier's margin at its lower quartile 0.64 / 0.44); (2) CoGAPS stays out of Stage B (margins −0.05 / −0.06). CoGAPS check: r recomputed outside `score.py` agrees, no genes missing, and its donor scores miss the program too (|r| with donor prevalence ≤ 0.24 at K 20; CLAMPbase and Flashier mostly 0.5–0.8).
   - *Not in this step:* programs that share cell types or have correlated donor prevalence (only if `a2` / `a3` are easy); more than 200 donors at `1x`.
 - [ ] 1.4b **Revisit after 1.4: several activity programs as in scsim2's paper** (Milton, 2026-12-16; a reminder, not planned yet; paper in Links). Kotliar 2025 simulates 10 identity and 10 activity programs; what to consider copying, most useful first:
@@ -661,3 +661,4 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-16: 2.4d code ready (scratch `8a2d0fb`, `d9a5b20`), /simplify (`aa86c62`, `3101d2b`), then run 14:33–19:38 with no failures. Lung G2M passes at 6 of 10 seeds and E2F at 3 of 10 (margin medians 0.31 and 0.28). CLAMPfull's drop at seed 789 is the only one in 10 seeds; CLAMPbase is steady. Ticked (Milton).
 - 2026-12-16: 2.4d /simplify (scratch `ab58a33`, root `2ec40e3`; docs only) and light /code-review. Fixed: *Why seeds fail* blamed the control for failures that mostly come from small CLAMPfull shifts (no number or pass count changes); `run_lung10.sh` now moves an old `run.log` aside, because `watch_chain.sh` would react to its lines on a relaunch. Scratch `step-2-4d-lung-seeds` merged into scratch `main` (`6b34297`).
 - 2026-12-16: 2.4 and 2.4b ticked. 2.1b closed from existing outputs: donor SD / mean usage is 0.56–0.76 for ISG, between the sims' `1x` (0.47) and `2x` (0.91); lung E2F 0.39, G2M 0.20. 1.4 gets a level between `1x` and `2x` (Milton).
+- 2026-12-17: 1.4 Stage A done (21:39 to 02:27, no failures). At `1.5x` Flashier is first and CLAMPbase ties it on median r but misses the program in more fits (1.4 *Stage A result*). By the fixed rules: baseline `1.5x`, CoGAPS out of Stage B. Committed (scratch `00a5aad`, root `3966c2f`), then /simplify. Next: Stage B.
