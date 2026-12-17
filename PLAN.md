@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** 1.4 (harder simulated data), then 1.5 (if time). 2.4d is closed and merged (scratch `6b34297`). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** 1.4 (harder simulated data), then 1.5 (if time). 2.4 is closed, 2.4b–2.4d included (scratch `6b34297`). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -263,7 +263,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
 - [ ] 2.3 Bulk methods on the Perez2022 pseudobulk: scored as in Phase 1, now including the prior-informed CLAMPfull and PLIER (real gene sets; D2 deferred here, Milton 2026-12-08). Controls *(to agree)*:
   - Negative: pseudobulk from cells shuffled among donors within each cell type (keeps composition, removes donor-level activity): activity programs should disappear from the LVs. Gene-shuffled LVs as the null for r.
   - Unmatched LVs are not automatically false positives on real data: the silver standard is incomplete, and bulk also sees donor-level signals with no cell program (sex genes, genotype-driven genes, batch). Report them with database labels and donor covariates (sex, batch, disease).
-- [ ] 2.4 **1–2 more single-cell datasets** (Milton, 2026-12-11), each through the 2.0 pipeline (cNMF on the cells, candidate activity programs, the manuscript fits, the shuffled-cells control, gene-matched donor r). Manuscript datasets (`pseudobulk.yaml`, cohort donors): PBMC_1k1k (OneK1K, 776), Lung_Sikkema2023 (100), Brain_Mathys2023 (80), Brain_Xiong2023 (74), Heart_Datar2026. First OneK1K (below); second, outside blood, Lung_Sikkema2023 (2.4b). Scratch branch `step-2-4-onek1k`; outputs `data/sc_programs/scratch/onek1k/`.
+- [x] 2.4 **1–2 more single-cell datasets** (Milton, 2026-12-11), each through the 2.0 pipeline (cNMF on the cells, candidate activity programs, the manuscript fits, the shuffled-cells control, gene-matched donor r). Manuscript datasets (`pseudobulk.yaml`, cohort donors): PBMC_1k1k (OneK1K, 776), Lung_Sikkema2023 (100), Brain_Mathys2023 (80), Brain_Xiong2023 (74), Heart_Datar2026. First OneK1K (below); second, outside blood, Lung_Sikkema2023 (2.4b). Scratch branch `step-2-4-onek1k`; outputs `data/sc_programs/scratch/onek1k/`.
   - *Where it sits:* the activity-program claim rests on one program (ISG) in one dataset (Perez2022, 2.0). OneK1K tests whether it replicates in healthy donors, with no disease axis. It reuses 2.0's pipeline and 2.1's validated cNMF setup, adds no new method, and feeds the paper's real-data result.
   - *Idea:* in OneK1K, cNMF on the cells (Harmony on pool) finds activity programs whose donor usage varies beyond composition, and the manuscript's OneK1K LVs recover their gene profiles beyond the shuffled-cells control. A positive control is not required.
   - *Inputs (read-only checks, 2026-12-12):*
@@ -291,7 +291,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - Gone at K 114 that passed at K 62: proliferation (K 5 #4; flashier cells 0.72, control 0.33 at K 62, 0.79 at K 114), so the control's K mattered.
     - CLAMP's place (F1 wording): "competitive": within 0.10 of the best on ISG (gaps ≤ 0.05) and K 30 #7, but 0.11–0.26 behind ICA on the NK programs.
   - *Cost (scaled from 2.0's runs with the same settings):* `Preprocess` about 15 min (2.0: 3.5 min for 62.7k cells). cNMF on 233k cells about 12 h at 16 workers (2.0: 3 h 16 m for 62.7k cells, about 5 GB RAM). The two cells builds take about 3.5 h wall in parallel on about 16 cores (each is CoGAPS-bound: 2.6–2.9 h at K 130, `runtime_long.csv`). Wall time about 12 h with Milton remote (builds beside cNMF, 32 cores), about 16 h if he is on the workstation (half the cores; builds after cNMF). The step 6 follow-up (K 40, 60) would add about 12 h. Disk about 3 GB. One chained overnight job (COLLAB_LOG 2026-12-08); ask Milton where he is working first. Measured: *Progress*.
-- [ ] 2.4b **Lung_Sikkema2023 (HLCA core), the second 2.4 dataset** (Milton, 2026-12-14). Scratch branch `step-2-4b-lung`; outputs `data/sc_programs/scratch/lung/`.
+- [x] 2.4b **Lung_Sikkema2023 (HLCA core), the second 2.4 dataset** (Milton, 2026-12-14). Scratch branch `step-2-4b-lung`; outputs `data/sc_programs/scratch/lung/`.
   - *Where it sits:* ISG has replicated in two blood datasets (2.0, 2.4). This step asks whether donor-varying activity programs exist outside blood and whether bulk LVs recover them. It uses 2.4's pipeline and 2.1's validated cNMF setup and adds no method. It feeds the paper's real-data result; 1.4 follows.
   - *Idea:* in the healthy lung, cNMF on the cells (Harmony on `dataset`) finds activity programs whose donor usage varies beyond composition, and the manuscript's lung LVs recover their gene profiles beyond the shuffled-cells control. A positive control is not required, and there is no disease axis.
   - *Inputs (read-only checks, 2026-12-14):*
