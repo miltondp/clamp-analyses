@@ -60,6 +60,14 @@ python -m unittest tests.test_reference_inputs.ReferenceInputTests.test_download
 - R: paths via `here::here()`.
 - New analysis: add a script in `scripts/<area>/` and/or a notebook in the matching `nbs/` stage, plus a rule in the matching `.smk`, and hook the rule into that area's aggregate rule. Don't renumber existing notebooks.
 
+## Manuscript first
+
+Before planning or starting any task, read
+`/home/miltondp/projects/clamp/clamp-manuscript/.claude/paper-plan.md` and answer the task gate in
+`writing-rules.md` (same folder). Open the plan with the heading it serves. If it serves none, say
+so and propose it for "After submission". Paper-level decisions (the message, the headings, the
+application, the dates) live only in `paper-plan.md`; analysis-level steps live in `PLAN.md`.
+
 # How we work (trial; see COLLAB_LOG.md)
 
 Most of our work is research: we test ideas that may not work. Some is software engineering with a clear spec. These rules cover both; where they differ, it says so.

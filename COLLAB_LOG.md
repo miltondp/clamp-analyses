@@ -208,3 +208,19 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: the 1.4 Stage A report called Flashier "the best method overall" from medians and failure counts; /code-review showed CLAMPbase first by median rank on the top 2,000 genes (1 vs 2), a measure fixed in the plan and left out of the report.
 - Feedback: self (from /code-review)
 - Lesson: before naming a best method, read every measure and gene set agreed in the plan; if they disagree, say so in the first sentence, whichever method it helps.
+
+## 2026-12-17: tie every task to the manuscript's message
+- Context: open steps (1.4 Stage B, 1.5, 2.2, 2.3) were queued on their own merits, without asking which sentence of the paper each would change; the replan found several that change none.
+- Feedback: plan from the paper's message and headings, not from the analysis backlog; keep one page that holds the claim, the headings and the dates, and check every new task against it.
+- Lesson: open every plan with the heading or reviewer objection it serves in `paper-plan.md`, after answering the task gate in `writing-rules.md`. A task that changes no sentence of the paper goes to "After submission", named, not run.
+
+## 2026-12-17: one calculation per comparison table (Claude's own lesson)
+- Context: the first projection-retention table mixed two different calculations in one set of rows, so the columns were not comparable.
+- Feedback: self
+- Lesson: every row and column of a comparison table comes from one calculation, run the same way for all arms; if a cell needs a different calculation, it goes to the notes with its own label (see also 2026-12-11, one value per cell).
+
+## 2026-12-17: keep work Claude cannot do out of the living plan
+- Context: the drug-repurposing step (4.1) sat in `PLAN.md`; Claude's safeguards stop it from working on drug-repurposing analyses, so sessions that only needed the plan stalled on it.
+- Feedback: "can we move the this drug stuff in a completely different file (out of PLAN.md), because you (Claude) cannot work on this ... because of safeguards".
+- Lesson: when a topic is one Claude cannot work on, keep its record in a separate file with a one-line pointer from the living plan, and don't restate its content in "Where to resume" or the Log. Flag the limit as soon as it appears instead of working around it.
+
