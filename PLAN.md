@@ -20,7 +20,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 ## Where to resume
 
 - **Phase:** 2 (real single-cell data). 2.0 (Perez2022 pilot) and 2.1 (cNMF tutorial gate) are done.
-- **Next:** finish 2.4d's end-of-step order (ticked 2026-12-16; scratch `step-2-4d-lung-seeds` not merged yet). Then 1.4 → 1.5 (if time). 4.1 Stage A (Phase 4, own worktree) not started.
+- **Next:** 1.4 (harder simulated data), then 1.5 (if time). 2.4d is closed and merged (scratch `6b34297`). 4.1 Stage A (Phase 4, own worktree) not started.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in.
 - **Blocked on:** nothing.
 
@@ -395,7 +395,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     | OneK1K ISG (K 20 #16; K 30 #16 within 0.03) | 0.63 / 0.58 / 0.62 | 3 of 3 | flashier 0.75 at every seed |
     | Perez2022 ISG (K 20 #11; K 30 #15 within 0.04) | 0.55 / 0.58 / 0.56 | 3 of 3 | CoGAPS 0.73–0.76 |
 
-    - *Lung:* the control's best gene r is stable at 0.23–0.26. What moves is CLAMPfull's build r: G2M 0.56 / 0.58 / 0.43, E2F 0.55 / 0.53 / 0.45. At seed 789 its gene-matched LV also loses the donor signal (donor matched r 0.15 and 0.23, below the null 0.29–0.30, against 0.47–0.53 at the other seeds). CLAMPbase is steady: gene r 0.47–0.51 and donor r 0.49–0.53 (G2M) and 0.39–0.44 (E2F), above the null (0.33–0.35) at every seed. No other method's gene r exceeds 0.38 at any seed. The program is real in the build; whether it clears 0.30 over the control depends on the seed of CLAMPfull's fit. → 2.4d (10 seeds): the G2M control also moves (0.22–0.29), and most failures come from a margin near the cutoff, not from a CLAMPfull drop.
+    - *Lung:* the control's best gene r is stable at 0.23–0.26. What moves is CLAMPfull's build r: G2M 0.56 / 0.58 / 0.43, E2F 0.55 / 0.53 / 0.45. At seed 789 its gene-matched LV also loses the donor signal (donor matched r 0.15 and 0.23, below the null 0.29–0.30, against 0.47–0.53 at the other seeds). CLAMPbase is steady: gene r 0.47–0.51 and donor r 0.49–0.53 (G2M) and 0.39–0.44 (E2F), above the null (0.33–0.35) at every seed. No other method's gene r exceeds 0.38 at any seed. The program is real in the build; whether it clears 0.30 over the control depends on the seed of CLAMPfull's fit. → 2.4d (10 seeds): a drop as large as seed 789's is rare (1 of 10). The other failures come from small shifts around the cutoff, in CLAMPfull's build r and, for G2M, also in the control (0.22–0.29).
     - *No new survivors:* no candidate fails at seed 123 and passes at another seed.
     - *CLAMP's place (F1 wording):*
       - OneK1K: "top group" at every seed. CLAMPfull is 0.01–0.05 behind flashier and CLAMPbase 0.04–0.10 behind.
@@ -430,8 +430,11 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     - K 9 #7 (the same program as K 8 #7) passes at 5 of 10: at seed 404 the margins are 0.298 and 0.300. No other candidate passes at any seed.
     - *Donor matched r, median (range):* G2M CLAMPfull 0.51 (0.15–0.55), CLAMPbase 0.49 (0.48–0.53); E2F CLAMPfull 0.46 (0.23–0.52), CLAMPbase 0.40 (0.39–0.45). CLAMPfull's gene-matched LV falls below its null95 at 1 of 10 seeds (789) on both programs, CLAMPbase's at none.
     - *Ranking:* CLAMPfull has the highest build gene r at 9 of 10 seeds, with CLAMPbase second; at 789 CLAMPbase is first.
-    - *Why seeds fail:* 789 is the only failure from a CLAMPfull drop. In the other three G2M failures (101, 606, 707) CLAMPfull is at 0.50–0.54. The G2M control also moves: its best gene r is 0.22–0.29 (MOFA-FLEX at 9 of 10 seeds), so 707 fails at CLAMPfull 0.54. This corrects 2.4c, which read the control as stable from 3 seeds. The E2F control is stable (0.25).
-    - *Reading:* CLAMP's recovery of both lung programs is steady across fits; what is seed-dependent is the pass, because the typical margin is about equal to the cutoff. The lung stays secondary. The seeds vary the fits only (Key facts).
+    - *Why seeds fail (corrected after /code-review):* the typical margin is so close to 0.30 that small shifts flip the pass.
+      - G2M, four failures: 789 is the only large CLAMPfull drop, and the only one that loses the donor signal. At 101 CLAMPfull is a little low (0.50, median 0.55) with an ordinary control (0.23). At 606 both contribute (0.52; control 0.25). At 707 it is the control (0.29, MOFA-FLEX; CLAMPfull 0.54).
+      - E2F, seven failures: the control is flat (0.25), so the pass depends only on the build's best gene r. It needs about 0.55, and the median is 0.53.
+      - The G2M control ranges over 0.22–0.29 (MOFA-FLEX is its best method at 9 of 10 seeds). This corrects 2.4c, which read it as stable from 3 seeds.
+    - *Reading:* CLAMP recovers both lung programs at every seed: CLAMPbase steadily, CLAMPfull better at 9 seeds (gene r 0.50–0.59) and clearly worse at 789. The pass is seed-dependent because the typical margin is about equal to the cutoff. The lung stays secondary. The seeds vary the fits only (Key facts).
 
 ### Phase 3: Merge into `main` (Marc reviews)
 
@@ -606,3 +609,4 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-16: 2.4c chain done (05:54, no failures) and step ticked. ISG survives at all 3 seeds in OneK1K (margin 0.58–0.63) and Perez2022 (0.55–0.58). The lung G2M passes at 2 of 3 seeds and E2F at 1 of 3: CLAMPfull's build r falls to 0.43–0.45 at seed 789, while CLAMPbase stays at 0.47–0.51. CoGAPS's OneK1K ISG gap was seed 123 alone. Milton: the lung is a secondary result, reported with numbers; 2.4d (lung at 10 seeds, all methods) planned, Milton runs it later. Committed: scratch `401de16`, `4a3b62b`; root `7bffc2e`.
 - 2026-12-16: 2.4c /simplify (scratch `444a5cd`, root `7e33559`; outputs byte-identical) and /code-review. Fixed: `seed_summary.py` rounded the CLAMP gaps before the 0.10 test, so lung seed 456 is "competitive" (gap 0.101), not "top group"; `run_seeds.sh` now stops on an empty candidate list instead of scoring 2.0's Perez2022 programs. Scratch `step-2-4c-seeds` merged into scratch `main` (`fdfad57`).
 - 2026-12-16: 2.4d code ready (scratch `8a2d0fb`, `d9a5b20`), /simplify (`aa86c62`, `3101d2b`), then run 14:33–19:38 with no failures. Lung G2M passes at 6 of 10 seeds and E2F at 3 of 10 (margin medians 0.31 and 0.28). CLAMPfull's drop at seed 789 is the only one in 10 seeds; CLAMPbase is steady. Ticked (Milton).
+- 2026-12-16: 2.4d /simplify (scratch `ab58a33`, root `2ec40e3`; docs only) and light /code-review. Fixed: *Why seeds fail* blamed the control for failures that mostly come from small CLAMPfull shifts (no number or pass count changes); `run_lung10.sh` now moves an old `run.log` aside, because `watch_chain.sh` would react to its lines on a relaunch. Scratch `step-2-4d-lung-seeds` merged into scratch `main` (`6b34297`).
