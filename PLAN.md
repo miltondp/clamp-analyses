@@ -28,7 +28,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
   3. Then the Fig. 2a seed check, then the single-cell figure and text (heading 3).
 - **Not running any more** (2026-12-17 replan): 1.4 Stage B, 1.4b, 1.5, 2.2, 2.3. See "Status" and the Log entry.
 - **Deadline:** submission in early January 2027 (2026-12-11 meeting); what is done by then goes in. Proposed internal dates, to confirm with Marc and Maria: application decided 2026-12-22, no new analyses after 2026-12-23, full draft 2026-12-31.
-- **Blocked on:** nothing. Nothing is committed yet in either repo (scratch branch `step-4-1-drug-top-hits`, root worktree dirty).
+- **Blocked on:** nothing. Both repos are clean and committed, nothing pushed: root `04ed2e2` on `sc-programs`, scratch `e1959ba` on `step-4-1-drug-top-hits` (which stays unmerged until the step is ticked).
 
 Before acting:
 1. Read the last Log entries, then "How we work".
