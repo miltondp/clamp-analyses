@@ -146,6 +146,7 @@ Research goes in three phases:
 - Commit only when I ask, always through /commit (one-line messages, no trailers), even for small plan or log commits; never run `git commit` by hand.
 - /commit, /simplify and /code-review cover the root repo and every nested git repo (here `data/sc_programs/scratch/`).
 - End of a step: follow PLAN.md "Step workflow (code)", the single home of the order and of when to stop and ask.
+- /simplify also formats and lints the code files the step changed (Python: `ruff format`, `ruff check`; R: styler, lintr; shell: shellcheck; from the `dev-tools` conda env), committed separately from other changes.
 - /simplify also reviews the changed docs (PLAN.md, the scratch README) for stale text, repetition and entries a later result superseded. Say up front how each review angle maps to docs (e.g. reuse → a fact with another home; efficiency → length).
 - /code-review on plans and docs: correctness bugs are (a) facts that disagree with their source (numbers, paths, hashes, settings), (b) logic gaps (a check that can't support its claim, a missing control or null, an unmarked post hoc choice), (c) contradictions across PLAN.md and the scratch README, (d) overclaims, (e) broken pointers. State the mapping up front, and review the step's committed work too.
 - Reviewers read scripts and `.qmd` sources, never `*.ipynb` or rendered slides. When a review needs results, extract only text outputs or figure files.
