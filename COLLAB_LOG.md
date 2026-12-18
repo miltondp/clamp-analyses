@@ -228,3 +228,18 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 - Context: the 4.1 shuffled-drug control asserted that mean average precision would sit at the prevalence; it came out at 0.046 against 0.034 and "failed", because mean AP is biased upward when a disease has few positives (one positive among N gives E[AP] = H_N / N, not 1 / N). The metric was fine; the expected value was guessed.
 - Feedback: self
 - Lesson: a control's expected value is derived or simulated from the metric's own definition before the run, never assumed from a rate; and it lives next to the metric (here `dd_topk.random_ranking_null`), so every report shows the metric against its own null instead of a number typed into a header.
+
+## 2026-12-17: look for a result before calling it missing (Claude's own lesson)
+- Context: `paper-plan.md` made heading 5 wait for "Marc's fixed-K runs"; a first version had been in `figures/supp5` since 2026-10-27, and all 60 runs were listed in `workflow/config/phenoplier_models.tsv`. The figure shows no gain from 25% of ARCHS4 up, which undoes the heading.
+- Feedback: self
+- Lesson: before a plan says a result is missing or pending, check the committed `figures/`, the executed notebooks and the run manifests; before a heading rests on a result, look at its controlled version (here fixed K), not only the headline number.
+
+## 2026-12-17: using prior knowledge is the point of CLAMPfull, not a flaw
+- Context: Claude's 2.5 rule let only CLAMPbase decide the title, because CLAMPfull was trained with interferon gene sets.
+- Feedback: "I don't think the problem about CLAMPfull using the prior knowledge is a real problem (that's the whole goal of the approach); I don't think it hurts checking CLAMPbase, though".
+- Lesson: when the question is whether CLAMP finds a program, CLAMPfull's result counts as it is, and CLAMPbase is reported beside it. The prior is a confound only when the score itself uses gene sets (pathway counts, as in the scaling figure) or when the claim is that the data alone hold the program.
+
+## 2026-12-17: don't propose re-showing what another result already supports
+- Context: after 2.5 Claude recommended testing whether single-cell program recovery grows with the share of ARCHS4 at fixed K, as a ground truth for heading 4.
+- Feedback: "I don't think it matter if we show that more data helps or not here: we already showed that with the pathway enrichment results, we don't have to show it again here".
+- Lesson: before proposing a follow-up, check which claim in `paper-plan.md` it would support and whether an accepted result already supports it; if so, don't propose it unless a reviewer objection needs the second line of evidence, and name that objection.
