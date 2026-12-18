@@ -242,9 +242,9 @@ Entries tagged (imported) come from biclustering-twas-manuscript's `COLLAB_LOG.m
 ## 2026-12-17: don't propose re-showing what another result already supports
 - Context: after 2.5 Claude recommended testing whether single-cell program recovery grows with the share of ARCHS4 at fixed K, as a ground truth for heading 4.
 - Feedback: "I don't think it matter if we show that more data helps or not here: we already showed that with the pathway enrichment results, we don't have to show it again here".
-- Lesson: before proposing a follow-up, check which claim in `paper-plan.md` it would support and whether an accepted result already supports it; if so, don't propose it unless a reviewer objection needs the second line of evidence, and name that objection.
+- Lesson: apply the task gate's question 3 ("Is the evidence we already have enough?") to follow-up proposals too, not only to new tasks; propose a second line of evidence only for a named reviewer objection.
 
 ## 2026-12-17: plan the whole task, then use nights for the heavy parts
 - Context: Claude offered to only prepare the brain data tonight and run cNMF the next night.
 - Feedback: "fully developing the plan makes sure we don't plan just a part of it and then make a mistake because we didn't think about the entire task"; "every night we pick the computationally heavy steps"; "tonight I want to do something computationally heavy, not just copy data".
-- Lesson: plan a new analysis end to end (inputs, code, every step with its check, rule, cost) before running any of it, then split it into day steps and night steps. Keep "Night jobs" in PLAN.md's "Where to resume" as pointers to heavy planned steps, and propose one for every night while the deadline runs.
+- Lesson: plan a new analysis end to end (inputs, code, every step with its check, rule, cost) before running any of it, then split it into day steps and night steps. Keep a "Night jobs" list of pointers to heavy planned steps in PLAN.md, and propose one for every night while the deadline runs.
