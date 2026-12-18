@@ -24,7 +24,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
 - **The paper's application:** open again (2026-12-17): trait recovery does not grow with data at fixed K; see `paper-plan.md`, heading 5. 4.1 is closed, its record is in `PLAN-4.1-drug-disease-closed.md`, and it is not reopened here (COLLAB_LOG 2026-12-17).
 - **Next:**
   1. **Tonight (2026-12-17), new session: 2.7** ("Night jobs" 1): write and check 2.7's code, run the step 4 pilot, then launch the chain with a watcher.
-  2. **Day: 2.6, 2.6b then 2.6a.** Before reading B, ask where Milton is working. 2.5's end-of-step workflow: /simplify done; /code-review and the merge are open.
+  2. **Day: 2.6, 2.6b then 2.6a.** Before reading B, ask where Milton is working. 2.5 is closed (merged, scratch `5764760`).
   3. **Fig. 2a seed check.** Score cell-type proportions on fits we already have (lung 10 seeds, Perez2022 3 seeds) and see whether the Fig. 2a ranking moves; fetch Marc's other seeds only if it does. Serves heading 2 and the "latent factors are arbitrary" objection.
   4. **Heading 3** (the single-cell result): figure title first, then the main figure, the supplementary figures, the Results subsection and the Methods text (from Deviations). Evidence and the exact numbers: `paper-plan.md`, "Heading 3".
 - **Not running any more** (2026-12-17 replan): 1.4 Stage B, 1.4b, 1.5, 2.2, 2.3. See "Status" and the Log entry.
@@ -34,7 +34,7 @@ Branch `sc-programs` (worktree `clamp-analyses-sc-programs`, from `consensus-lvs
   3. **2.8 Mathys2023**, then **2.9 Heart_Datar2026**, each after 2.7's result and a full plan.
   4. **Fig. 2a seed check refits**, only if the check on fits in hand shows the ranking moves.
 - **Deadline:** the submission window and the internal dates live in `paper-plan.md`, "Open decisions" 3. What is done by then goes in.
-- **Blocked on:** nothing. Committed, not pushed: root `sc-programs`; scratch `step-2-5-archs4-programs` (unmerged until 2.5's workflow is finished). `clamp-manuscript`'s `.claude/paper-plan.md` and `.claude/writing-rules.md` are uncommitted there on purpose: that repo is shared with Marc and Maria, and Milton decides whether they go in.
+- **Blocked on:** nothing. Committed, not pushed: root `sc-programs`; scratch `main` (2.5 merged). `clamp-manuscript`'s `.claude/paper-plan.md` and `.claude/writing-rules.md` are uncommitted there on purpose: that repo is shared with Marc and Maria, and Milton decides whether they go in.
 
 Before acting:
 1. Read the last Log entries, then "How we work".
@@ -497,7 +497,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
       - The G2M control ranges over 0.22–0.29 (MOFA-FLEX is its best method at 9 of 10 seeds). This corrects 2.4c, which read it as stable from 3 seeds.
     - *Reading:* CLAMP recovers both lung programs at every seed: CLAMPbase steadily, CLAMPfull better at 9 seeds (gene r 0.50–0.59) and clearly worse at 789. The pass is seed-dependent because the typical margin is about equal to the cutoff. The lung stays secondary. The seeds vary the fits only (Key facts).
 
-- [ ] 2.5 **Do the ARCHS4 models hold the single-cell activity programs?** (Milton, 2026-12-17). Scratch branch `step-2-5-archs4-programs`; `code/archs4_programs.py`; outputs `archs4/`.
+- [x] 2.5 **Do the ARCHS4 models hold the single-cell activity programs?** (Milton, 2026-12-17). Scratch branch `step-2-5-archs4-programs`; `code/archs4_programs.py`; outputs `archs4/`.
   - *Serves:* the draft title ("learned from 600,000 bulk transcriptomes recover single-cell activity programs"), heading 3 and its link to heading 4. Every result so far comes from models fitted on pseudobulk, none on ARCHS4.
   - *Idea:* some module of each ARCHS4 model has the gene profile of the interferon program cNMF found in the cells (Perez2022 K 20 #11, OneK1K K 20 #16). Reported beside it, outside the rule: lung G2M (K 8 #7) and E2F (K 20 #14).
   - *Models:* CLAMPfull, 10 seeds, K 1,728 (local), and CLAMPbase, the same 10 seeds (pico). First planned: CLAMPbase decides, since CLAMPfull was trained with interferon gene sets (superseded: *Rule change*).
@@ -520,7 +520,7 @@ Idea: cNMF on the single cells finds programs (identity and activity); those who
     The bar (the lowest pseudobulk r) is lenient: a median against a minimum. The lung r values are not compared with the lung fits for the same reason.
   - *Technical-noise flags (post hoc; Marc's screen, `07_consensus_eval/archs4/noise/flags_r{0.15,0.25}.csv`, column `any_flag`):* no best interferon module is flagged at either threshold. At r2 0.15 (the pipeline's `noise_r2`) the best lung module is flagged at 6 of 10 seeds for E2F and 3 of 10 for G2M; at 0.25 none. It says nothing on training size: only 100% of ARCHS4 was scored. Milton (2026-12-17): no training-size test, since heading 4's gene-set result already shows that more data helps.
 
-- [ ] 2.6 **Which ARCHS4 modules carry each activity program, are they the same across seeds, and which samples and traits go with them?** (Milton, 2026-12-17; planned, not run). CLAMPfull only (Milton). Scratch branch `step-2-6-archs4-modules`, from `step-2-5-archs4-programs` (it reuses 2.5's scorer and null); outputs `archs4/modules/`.
+- [ ] 2.6 **Which ARCHS4 modules carry each activity program, are they the same across seeds, and which samples and traits go with them?** (Milton, 2026-12-17; planned, not run). CLAMPfull only (Milton). Scratch branch `step-2-6-archs4-modules`, from scratch `main` (it imports 2.5's scorer and null); outputs `archs4/modules/`.
   - *Task gate* (`writing-rules.md`):
     1. *Serves:* heading 5 (open; the title's "interpret disease associations"), and the "latent factors are arbitrary" objection to heading 3.
     2. *What changes:* 2.6b gives heading 3 "the interferon module is found at k of 10 seeds", or "it splits into n modules active in different samples". 2.6a gives heading 5 a worked example ("the ARCHS4 interferon module peaks in samples from ... and is associated with ..."), or the paper ends at heading 4 and the title drops "interpret disease associations".
@@ -763,3 +763,4 @@ Reminders for the 3.3 PR description. Add items as they come up; drop one once M
 - 2026-12-17: **What is worth doing for the paper, with Milton.** The fixed-K trait result heading 5 was waiting for was already in `figures/supp5`: flat from 25% to 100% of ARCHS4 (`paper-plan.md`, heading 5), so heading 5 is open again. The draft title rests on ARCHS4, which no single-cell test had used, so 2.5 goes first. Bar fixed, then CLAMPfull (which decides, Milton) and CLAMPbase scored: both reach it, CLAMPbase by more. The title stands (2.5 *Verdict*).
 - 2026-12-17: **2.6 planned** (Milton: CLAMPfull; 2.6a samples and traits, 2.6b stability across seeds). Nothing run; inputs checked (2.6 *Inputs*).
 - 2026-12-17: **2.7 (brain, Xiong2023) planned in full for tonight;** 2.8 (Mathys2023) and 2.9 (heart) are placeholders; "Night jobs" added to Where to resume. Milton's choices in 2.7 *Choices*. Both brain datasets downloaded with the pipeline's rule (sha checked). 2.6 simplified (Milton). /simplify on 2.5-2.7: `archs4_programs.py` importable, dead pickle path removed (`check` unchanged); 2.7's code bullet corrected (one `--h5ad` flag in `perez_shuffle_bulk.py`; the other scripts already work); stale lines in Where to resume fixed.
+- 2026-12-17: **2.5 closed.** /simplify (scorer importable) and /code-review (three wording findings: the single-gene claim limited to all genes; the verdict states the like-for-like medians and the 15-33x search size; `paper-plan.md` scoped to interferon in blood). Technical-noise flags checked post hoc: no best interferon module flagged; 2.6 drops flagged modules (Milton). Scratch `step-2-5-archs4-programs` merged into `main` (`5764760`).
