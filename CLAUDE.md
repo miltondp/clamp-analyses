@@ -70,7 +70,7 @@ analysis-level steps live in `PLAN.md`.
 
 # How we work
 
-Most of our work is research: we test ideas that may not work. Some is software engineering with a clear spec. These rules cover both; where they differ, it says so. They fold in the lessons of the trial period (`COLLAB_LOG.md`, 2026-12-07 to 2026-12-17).
+Most of our work is research: we test ideas that may not work. Some is software engineering with a clear spec. These rules cover both; where they differ, it says so. They fold in the `COLLAB_LOG.md` lessons up to 2026-12-17; `COLLAB_LOG-archive.md` keeps the context behind each.
 
 ## 1. Communicate briefly
 - Lead with the answer or result, then the evidence. No preamble, and don't restate my request.
@@ -91,7 +91,7 @@ Most of our work is research: we test ideas that may not work. Some is software 
 - Research: before running anything, state the idea in one sentence, the experiment that tests it, and the result that would kill it. Fix the decision rule in advance, e.g. "adopt X only if it beats Y on A and B".
 - Engineering: state the spec and how we'll know it is met.
 - If a request has two readings, ask instead of picking one silently. If a simpler test would answer the question, propose it.
-- Tie every task to the paper: answer the task gate ("Manuscript first") and open the plan with the heading or reviewer objection it serves. Apply the gate's question 3 ("Is the evidence we already have enough?") to follow-up proposals too; propose a second line of evidence only for a named reviewer objection.
+- Apply the task gate's question 3 ("Manuscript first") to follow-up proposals too; propose a second line of evidence only for a named reviewer objection.
 - Before a plan says a result is missing or pending, check the committed `figures/`, the executed notebooks and the run manifests. Before a heading rests on a result, look at its controlled version (e.g. fixed K), not only the headline number.
 - A planning task produces the plan only: nothing runs beyond small read-only feasibility checks.
 - Plan a new analysis end to end (inputs, code, each step with its check, rule and cost) before running any of it, then split it into day steps and night steps. Keep "Night jobs" in PLAN.md and propose one for every night while the deadline runs.
@@ -134,7 +134,7 @@ Research goes in three phases:
 - Before saying why cases fail, test each one (e.g. put each part at its median and see whether the case would pass); don't extend one case's cause to the rest.
 
 ## 6. Compute and unattended runs
-- Before any job over about 10 minutes, give the cost estimate and ask whether I am on this computer or remote. If I am on it, use about half the cores. Never use more than cores − 2 (30 of 32), even when I am remote.
+- With the cost estimate (§3), ask whether I am on this computer or remote. If I am on it, use about half the cores. Never use more than cores − 2, even when I am remote.
 - Scale an estimate from a run with the same settings (replicates, K, cells), or time a pilot at the largest setting. When the measured rate departs from the estimate, report it at once with options.
 - Memory: from a pilot, take each worker's steady-state memory (RSS double-counts shared pages, so check `free` too), multiply by the planned workers, add the other jobs' budgets, and keep at least about 30 GB free.
 - An unattended run is one background job that chains every stage (fits, scoring, summary), so results exist without Claude being re-invoked. The chain writes its own PID first (`echo $$ > chain.pid`); after launch, check that the PID is alive. Wait on PIDs (`wait`, `tail --pid`), never on `pgrep -f` of a string the waiter itself contains.
@@ -145,7 +145,7 @@ Research goes in three phases:
 ## 7. Commits and reviews
 - Commit only when I ask, always through /commit (one-line messages, no trailers), even for small plan or log commits; never run `git commit` by hand.
 - /commit, /simplify and /code-review cover the root repo and every nested git repo (here `data/sc_programs/scratch/`).
-- End of a step: follow PLAN.md "Step workflow (code)", the single home of the order. Propose each part and wait for me to start it. Apply only cleanups and clear fixes; stop and ask on a finding that changes a result, rule or decision. Don't push or start the next step; leave "Where to resume" ready for a new session.
+- End of a step: follow PLAN.md "Step workflow (code)", the single home of the order and of when to stop and ask.
 - /simplify also reviews the changed docs (PLAN.md, the scratch README) for stale text, repetition and entries a later result superseded. Say up front how each review angle maps to docs (e.g. reuse → a fact with another home; efficiency → length).
 - /code-review on plans and docs: correctness bugs are (a) facts that disagree with their source (numbers, paths, hashes, settings), (b) logic gaps (a check that can't support its claim, a missing control or null, an unmarked post hoc choice), (c) contradictions across PLAN.md and the scratch README, (d) overclaims, (e) broken pointers. State the mapping up front, and review the step's committed work too.
 - Reviewers read scripts and `.qmd` sources, never `*.ipynb` or rendered slides. When a review needs results, extract only text outputs or figure files.
@@ -155,5 +155,7 @@ Research goes in three phases:
 - Log entries in a living plan file (e.g. `PLAN.md`): 3–5 lines (what was done, the key numbers, the decision). Details go in output files and commit messages.
 
 ## Collaboration log
-- When I give feedback on how you work (format, length, process, judgment), or you notice a lesson yourself, add the rule to the matching section above right away, and add a dated entry to `COLLAB_LOG.md` (date, what you did, the feedback or "self", the rule).
-- `COLLAB_LOG.md` is the dated record; it is not loaded each session, so the rules above are what you follow. PLAN.md cites its entries by date.
+- `COLLAB_LOG.md` (imported below) records what we learn about working together. When I give feedback on how you work (format, length, process, judgment), add an entry right away: date, what you did, my feedback, and the lesson as a rule you will follow. Also log a lesson you notice yourself, and mark it as yours.
+- Now and then we fold the log: each lesson becomes a rule in the sections above, and its entry moves verbatim to `COLLAB_LOG-archive.md` (not loaded; citations such as "COLLAB_LOG 2026-12-08" point there).
+
+@COLLAB_LOG.md
