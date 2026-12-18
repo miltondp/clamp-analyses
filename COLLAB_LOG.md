@@ -1,6 +1,6 @@
-# Collaboration log (trial period)
+# Collaboration log
 
-What we learn about working together. The rules for when to add an entry are in CLAUDE.md, "Collaboration log". Lessons up to 2026-12-07 (from branch `consensus-lvs`'s `COLLAB_LOG.md`) are merged into PLAN.md, "How we work"; the full earlier log stays on that branch. The 2026-12-12 end-of-step lessons are folded into PLAN.md, "Step workflow (code)".
+The dated record of what we learn about working together. Every lesson up to 2026-12-17 is folded into CLAUDE.md "How we work", which is what Claude follows; this file is no longer loaded each session. New lessons go into CLAUDE.md first, then get an entry here (CLAUDE.md, "Collaboration log"). Lessons up to 2026-12-07 (from branch `consensus-lvs`'s `COLLAB_LOG.md`) are merged into PLAN.md, "How we work"; the full earlier log stays on that branch.
 
 Entry format:
 
